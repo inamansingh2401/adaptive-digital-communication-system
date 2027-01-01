@@ -1,7 +1,8 @@
 """Plotly figures drawn from finished results. Nothing is simulated here.
 
-Each scheme keeps one colour everywhere: white BPSK, coral QPSK, deep red 16-QAM.
-The three were checked for colour-blind separation and contrast.
+Each scheme keeps one colour and marker everywhere: teal BPSK, amber QPSK, violet
+16-QAM. The three were checked for colour-blind separation and contrast. On signal
+plots, teal is what was received or measured and amber is the clean reference.
 """
 
 from __future__ import annotations
@@ -22,16 +23,19 @@ from adcs.signal_analysis import eye_traces, psd_welch, theoretical_psd
 
 THEMES = {
     "dark": {
-        "surface": "#0d0d0d", "ink": "#ffffff", "muted": "#a6a6a6",
-        "grid": "#262626", "axis": "#454545", "signal": "#e8917a",
-        "series": ("#ffffff", "#eb9a80", "#b5404a"),
+        "surface": "#1f1f22", "ink": "#f5f4f2", "muted": "#b9b7b3",
+        "grid": "#343438", "axis": "#5c5c62",
+        "signal": "#f6b73c", "measured": "#2bb89d",
+        "series": ("#2bb89d", "#f6b73c", "#c774e8"),
     },
     "light": {
         "surface": "#ffffff", "ink": "#111111", "muted": "#666666",
-        "grid": "#e8e8e8", "axis": "#c4c4c4", "signal": "#e8430c",
-        "series": ("#333333", "#f06a10", "#b01020"),
+        "grid": "#e8e8e8", "axis": "#c4c4c4",
+        "signal": "#d9731a", "measured": "#0b8f7c",
+        "series": ("#0b8f7c", "#d9731a", "#8a3fb0"),
     },
 }  # fmt: skip
+SYMBOLS = ("circle", "diamond", "square")  # so schemes differ without colour too
 
 
 def _theme(name: str) -> dict:
@@ -40,6 +44,10 @@ def _theme(name: str) -> dict:
 
 def _colour(scheme: Modulation, t: dict) -> str:
     return t["series"][list(Modulation).index(scheme)]
+
+
+def _symbol(scheme: Modulation) -> str:
+    return SYMBOLS[list(Modulation).index(scheme)]
 
 
 def _style(fig: go.Figure, t: dict, height: int, **layout) -> go.Figure:
@@ -116,11 +124,11 @@ def waveform_fig(
             lines = [(result.tx_waveform, "Sent waveform", t["signal"], 2)]
         elif kind == "rx":
             lines = [
-                (result.rx_waveform, "Received", t["muted"], 1),
-                (result.h * result.tx_waveform, "Without noise", t["signal"], 2),
+                (result.rx_waveform, "Received", t["measured"], 1.25),
+                (result.h * result.tx_waveform, "Without noise", t["signal"], 2.5),
             ]
         else:
-            lines = [(result.mf_waveform, "Filter output", t["signal"], 2)]
+            lines = [(result.mf_waveform, "Filter output", t["measured"], 2)]
         for wave, name, colour, width in lines:
             fig.add_trace(
                 _line(time, part(wave[idx]), name, colour, width, showlegend=show),
@@ -149,8 +157,8 @@ def passband_fig(
     t = _theme(theme)
     fig = go.Figure(
         [
-            _line(time_s * 1e6, carrier_wave, "Signal on carrier", t["signal"], 1.5),
-            _line(time_s * 1e6, envelope, "Envelope", t["ink"]),
+            _line(time_s * 1e6, carrier_wave, "Signal on carrier", t["measured"], 1.5),
+            _line(time_s * 1e6, envelope, "Envelope", t["signal"], 2.5),
         ]
     )
     fig.update_xaxes(title_text="Time (µs)")
@@ -172,9 +180,10 @@ def psd_fig(
     level = -10 * np.log10(fs)
     fig = go.Figure(
         [
+            # Theory is the wide line underneath, so both stay visible.
+            _line(freq / c.symbol_rate_hz, expected - level, "Theory", t["signal"], 4),
             _line(freq / c.symbol_rate_hz, measured - level, "Measured (Welch)",
-                  t["signal"], 1.5),
-            _line(freq / c.symbol_rate_hz, expected - level, "Theory", t["ink"], 1.25),
+                  t["measured"], 1.5),
         ]
     )  # fmt: skip
     for edge in (-1, 1):
@@ -198,7 +207,7 @@ def eye_fig(result: LinkResult, n_traces: int = 150, theme: str = "dark") -> go.
     for col, part in enumerate((np.real, np.imag), start=1):
         y = np.hstack([part(traces), gaps]).ravel()
         fig.add_trace(
-            _line(np.tile(x, len(traces)), y, "", t["signal"], 1, opacity=0.5,
+            _line(np.tile(x, len(traces)), y, "", t["measured"], 1, opacity=0.65,
                   showlegend=False, hoverinfo="skip"), 1, col,
         )  # fmt: skip
         fig.add_vline(
@@ -224,14 +233,14 @@ def constellation_fig(
     wrong = np.any(sent != result.rx_bits.reshape(-1, k)[:max_points], axis=1)
     fig = go.Figure()
     for mask, name, colour, size in (
-        (~wrong, "Correct", t["muted"], 4),
-        (wrong, "Wrong decision", t["signal"], 6),
+        (~wrong, "Correct", t["measured"], 4),
+        (wrong, "Wrong decision", t["signal"], 7),
     ):
         fig.add_trace(
             go.Scattergl(
                 x=z[mask].real, y=z[mask].imag, mode="markers", name=name,
-                marker={"color": colour, "size": size, "opacity": 0.8,
-                        "symbol": "x" if name != "Correct" else "circle"},
+                marker={"color": colour, "size": size,
+                        "opacity": 0.65 if name == "Correct" else 1},
                 hovertemplate="I %{x:.3f}<br>Q %{y:.3f}<extra></extra>",
             )
         )  # fmt: skip
@@ -239,13 +248,19 @@ def constellation_fig(
     labels = ["".join(map(str, row)) for row in label_bits(scheme)]
     fig.add_trace(
         go.Scatter(
-            x=points.real, y=points.imag, mode="markers+text", name="Ideal point",
-            text=labels, textposition="top center", textfont={"color": t["ink"]},
-            marker={"color": t["ink"], "size": 9,
+            x=points.real, y=points.imag, mode="markers", name="Ideal point",
+            text=labels,
+            marker={"color": t["ink"], "size": 11,
                     "line": {"color": t["surface"], "width": 2}},
             hovertemplate="%{text}<extra></extra>",
         )
     )  # fmt: skip
+    # Labels sit on a filled box, so the cloud of points cannot hide them.
+    for point, label in zip(points, labels, strict=True):
+        fig.add_annotation(
+            x=point.real, y=point.imag, text=label, showarrow=False, yshift=19,
+            bgcolor=t["surface"], borderpad=2, opacity=0.9,
+        )  # fmt: skip
     if equalised:
         cuts = [0, -QAM16_BOUNDARY, QAM16_BOUNDARY] if k == 4 else [0]
         line = {"color": t["muted"], "width": 1, "dash": "6px,4px"}
@@ -307,7 +322,7 @@ def ber_fig(
                 "array": (curve.ci_high - curve.ber)[seen],
                 "arrayminus": (curve.ber - curve.ci_low)[seen],
             }  # fmt: skip
-        marker = {"color": colour, "size": 9,
+        marker = {"color": colour, "size": 10, "symbol": _symbol(curve.scheme),
                   "line": {"color": t["surface"], "width": 2}}  # fmt: skip
         fig.add_trace(
             go.Scatter(
@@ -357,7 +372,8 @@ def throughput_fig(
             chosen = np.full(rate.size, np.nan)
         chosen = np.where(curve.esn0_db >= limits[curve.scheme], rate, chosen)
         trace = _line(curve.esn0_db, rate, str(curve.scheme), _colour(curve.scheme, t))
-        fig.add_trace(trace.update(mode="lines+markers", marker_size=8))
+        marker = {"size": 9, "symbol": _symbol(curve.scheme)}
+        fig.add_trace(trace.update(mode="lines+markers", marker=marker))
     if curves and curves[0].channel == "AWGN":
         fig.add_trace(
             go.Scatter(
@@ -380,7 +396,7 @@ def adaptive_fig(trace: AdaptiveTrace, theme: str = "dark") -> go.Figure:
     fig = make_subplots(
         3, 1, shared_xaxes=True, row_heights=[0.5, 0.18, 0.32], vertical_spacing=0.07,
         subplot_titles=("Es/N0 and switching thresholds", "Chosen scheme",
-                        "Bit error rate per block"),
+                        "Bit error rate per block: dots measured, line expected"),
     )  # fmt: skip
     for scheme in Modulation:
         on = chosen == scheme
@@ -392,20 +408,28 @@ def adaptive_fig(trace: AdaptiveTrace, theme: str = "dark") -> go.Figure:
         )  # fmt: skip
     for scheme, level in thresholds(target).items():
         _reference_line(fig, t, level, f"{scheme} {level:.1f} dB", row=1, col=1)
-    fig.add_trace(_line(block, chosen, "Scheme", t["muted"], showlegend=False), 2, 1)
-    fig.data[-1].line.shape = "hv"
+    fig.add_trace(_line(block, chosen, "Scheme", t["axis"], 1, showlegend=False), 2, 1)
+    fig.data[-1].update(line_shape="hv", hoverinfo="skip")
+    for scheme in Modulation:
+        on = chosen == scheme
+        fig.add_trace(
+            go.Scatter(x=block[on], y=chosen[on], mode="markers", name=str(scheme),
+                       showlegend=False, marker={"color": _colour(scheme, t),
+                       "size": 6, "symbol": "square"}), 2, 1,
+        )  # fmt: skip
     measured = trace.n_errors / trace.n_bits
+    shades = np.array([_colour(s, t) for s in trace.scheme])
     fig.add_trace(
         go.Scatter(
             x=block[measured > 0], y=measured[measured > 0], mode="markers",
-            name="Measured (blocks with errors)",
-            marker={"color": t["muted"], "size": 5},
+            name="Measured", showlegend=False,
+            marker={"color": shades[measured > 0], "size": 6},
             hovertemplate="%{y:.1e}",
         ), 3, 1,
     )  # fmt: skip
     fig.add_trace(
         _line(block, np.maximum(trace.expected_ber, 1e-12), "Expected at this SNR",
-              t["signal"], 1.5, hovertemplate="%{y:.1e}"), 3, 1,
+              t["ink"], 1.5, showlegend=False, hovertemplate="%{y:.1e}"), 3, 1,
     )  # fmt: skip
     _reference_line(fig, t, target, f"Target {target:.0e}", log=True, row=3, col=1)
     fig.update_yaxes(title_text="dB", row=1, col=1)
@@ -426,7 +450,13 @@ def comparison_fig(
 ) -> go.Figure:  # fmt: skip
     """Compare goodput and BER of the adaptive run with fixed schemes."""
     t = _theme(theme)
-    colours = [t["axis"] if n in list(Modulation) else t["signal"] for n in names]
+    schemes = {str(s): _colour(s, t) for s in Modulation}
+    colours = [schemes.get(str(n), t["ink"]) for n in names]
+    # Just under the target line, a label above the dot would sit on the line.
+    sides = [
+        "bottom center" if target_ber / 5 < b <= target_ber else "top center"
+        for b in ber
+    ]
     fig = make_subplots(
         1, 2, horizontal_spacing=0.14,
         subplot_titles=("Goodput (Mbit/s)", "Average bit error rate"),
@@ -438,7 +468,7 @@ def comparison_fig(
     )  # fmt: skip
     fig.add_trace(
         go.Scatter(x=names, y=ber, mode="markers+text", text=[f"{v:.1e}" for v in ber],
-                   textposition="top center", textfont_color=t["ink"],
+                   textposition=sides, textfont_color=t["ink"],
                    marker={"color": colours, "size": 14}), 1, 2,
     )  # fmt: skip
     _reference_line(

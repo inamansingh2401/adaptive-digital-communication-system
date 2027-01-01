@@ -40,14 +40,17 @@ def fixed(config: AdaptiveConfig, scheme: Modulation):
 _CSS = """
 <style>
 [data-testid="stMainBlockContainer"] { padding-top: 3rem; }
-[data-testid="stMetric"] { background: #161616; border: none; }
-[class*="st-key-lead"] [data-testid="stMetricValue"] { color: #e8917a; }
-[data-testid="stSidebarNavLink"][aria-current="page"] { background: #262626; }
+[data-testid="stMetric"] { background: #3a3a3e; border: 1px solid #4d4d52; }
+[class*="st-key-lead"] [data-testid="stMetricValue"] { color: #f6b73c; }
+[data-testid="stSidebarNavLink"][aria-current="page"] { background: #434348; }
 [data-testid="stBaseButton-primaryFormSubmit"] {
-  background: #fff; border-color: #fff; color: #000;
+  background: #f6b73c; border-color: #f6b73c; color: #232326;
 }
 [data-testid="stBaseButton-primaryFormSubmit"]:hover {
-  background: #d9d9d9; border-color: #d9d9d9; color: #000;
+  background: #ffc957; border-color: #ffc957; color: #232326;
+}
+[data-testid="stPlotlyChart"] {
+  border: 1px solid #4d4d52; border-radius: 0.6rem; overflow: hidden;
 }
 </style>
 """

@@ -10,7 +10,8 @@ from adcs.results import LinkResult
 PANEL, GAP, HEIGHT = 192, 30, 132
 TOP = 26
 SHOWN = 8  # symbols
-ACCENT, PANEL_FILL, WHITE, GREY = "#e8917a", "#161616", "#ffffff", "#8a8a8a"
+ACCENT, PANEL_FILL, WHITE, GREY = "#f6b73c", "#1f1f22", "#f5f4f2", "#b9b7b3"
+RECEIVED = "#2bb89d"  # the charts use the same two colours
 
 
 def signal_chain_svg(result: LinkResult) -> str:
@@ -21,8 +22,8 @@ def signal_chain_svg(result: LinkResult) -> str:
     panels = [
         ("Bits sent", _bits(result.tx_bits, result.tx_bits, link)),
         ("Symbols used", _points(result)),
-        ("Waveform sent", _wave(result.tx_waveform[window].real)),
-        ("Waveform received", _wave(result.rx_waveform[window].real)),
+        ("Waveform sent", _wave(result.tx_waveform[window].real, ACCENT)),
+        ("Waveform received", _wave(result.rx_waveform[window].real, RECEIVED)),
         ("Bits recovered", _bits(result.rx_bits, result.tx_bits, link)),
     ]
     width = 5 * PANEL + 4 * GAP
@@ -51,7 +52,7 @@ def signal_chain_svg(result: LinkResult) -> str:
 
 
 def _bits(bits, sent, link) -> str:
-    """Draw bit groups in two columns, wrong bits in coral and underlined."""
+    """Draw bit groups in two columns, wrong bits in amber and underlined."""
     k = link.scheme.bits_per_symbol
     out = []
     for n in range(SHOWN):
@@ -82,13 +83,13 @@ def _points(result) -> str:
     return "".join(dots)
 
 
-def _wave(y) -> str:
+def _wave(y, colour: str) -> str:
     scale = 46 / max(np.abs(y).max(), 1e-9)
     x = np.linspace(8, PANEL - 8, y.size)
     path = " ".join(
         f"{a:.1f},{HEIGHT / 2 - b * scale:.1f}" for a, b in zip(x, y, strict=True)
     )
     return (
-        f'<polyline points="{path}" fill="none" stroke="{WHITE}" '
+        f'<polyline points="{path}" fill="none" stroke="{colour}" '
         'stroke-width="2" stroke-linejoin="round"/>'
     )
