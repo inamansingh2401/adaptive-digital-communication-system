@@ -1,6 +1,6 @@
 """Plotly figures drawn from finished results. Nothing is simulated here.
 
-Each scheme keeps one colour everywhere: white BPSK, orange QPSK, red 16-QAM.
+Each scheme keeps one colour everywhere: white BPSK, coral QPSK, deep red 16-QAM.
 The three were checked for colour-blind separation and contrast.
 """
 
@@ -23,8 +23,8 @@ from adcs.signal_analysis import eye_traces, psd_welch, theoretical_psd
 THEMES = {
     "dark": {
         "surface": "#0d0d0d", "ink": "#ffffff", "muted": "#a6a6a6",
-        "grid": "#262626", "axis": "#454545", "signal": "#ff4d14",
-        "series": ("#ffffff", "#ff7a1a", "#d01f2e"),
+        "grid": "#262626", "axis": "#454545", "signal": "#e8917a",
+        "series": ("#ffffff", "#eb9a80", "#b5404a"),
     },
     "light": {
         "surface": "#ffffff", "ink": "#111111", "muted": "#666666",

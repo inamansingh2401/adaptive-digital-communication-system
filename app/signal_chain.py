@@ -8,9 +8,9 @@ from adcs.modulation import constellation
 from adcs.results import LinkResult
 
 PANEL, GAP, HEIGHT = 192, 30, 132
-MARGIN, TOP = 20, 42
+TOP = 26
 SHOWN = 8  # symbols
-ACCENT, BLACK, WHITE, GREY = "#ff4d14", "#000000", "#ffffff", "#6e6e6e"
+ACCENT, PANEL_FILL, WHITE, GREY = "#e8917a", "#161616", "#ffffff", "#8a8a8a"
 
 
 def signal_chain_svg(result: LinkResult) -> str:
@@ -25,23 +25,23 @@ def signal_chain_svg(result: LinkResult) -> str:
         ("Waveform received", _wave(result.rx_waveform[window].real)),
         ("Bits recovered", _bits(result.rx_bits, result.tx_bits, link)),
     ]
-    width = 5 * PANEL + 4 * GAP + 2 * MARGIN
-    height = TOP + HEIGHT + MARGIN
-    parts = [f'<rect width="{width}" height="{height}" rx="8" fill="{ACCENT}"/>']
+    width = 5 * PANEL + 4 * GAP
+    height = TOP + HEIGHT
+    parts = []
     for i, (title, body) in enumerate(panels):
-        x = MARGIN + i * (PANEL + GAP)
+        x = i * (PANEL + GAP)
         parts.append(
             f'<g transform="translate({x},0)">'
-            f'<text y="28" fill="{BLACK}" font-size="15" font-weight="700">{title}'
+            f'<text y="14" fill="{GREY}" font-size="14">{title}'
             f'</text><g transform="translate(0,{TOP})">'
-            f'<rect width="{PANEL}" height="{HEIGHT}" rx="5" fill="{BLACK}"/>'
+            f'<rect width="{PANEL}" height="{HEIGHT}" rx="5" fill="{PANEL_FILL}"/>'
             f"{body}</g></g>"
         )
         if i:
             parts.append(
                 f'<path d="M{x - GAP + 6} {TOP + HEIGHT / 2}h{GAP - 12}'
                 f'm-6 -5l6 5l-6 5" '
-                f'stroke="{BLACK}" fill="none" stroke-width="2.5"/>'
+                f'stroke="{GREY}" fill="none" stroke-width="1.5"/>'
             )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
@@ -51,7 +51,7 @@ def signal_chain_svg(result: LinkResult) -> str:
 
 
 def _bits(bits, sent, link) -> str:
-    """Draw bit groups in two columns, wrong bits in orange and underlined."""
+    """Draw bit groups in two columns, wrong bits in coral and underlined."""
     k = link.scheme.bits_per_symbol
     out = []
     for n in range(SHOWN):

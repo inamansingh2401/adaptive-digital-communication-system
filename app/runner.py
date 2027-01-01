@@ -41,10 +41,14 @@ _CSS = """
 <style>
 [data-testid="stMainBlockContainer"] { padding-top: 3rem; }
 [data-testid="stMetric"] { background: #161616; border: none; }
-[class*="st-key-lead"] [data-testid="stMetric"] { background: #ff4d14; }
-[class*="st-key-lead"] [data-testid="stMetric"] * { color: #000; }
-[data-testid="stSidebarNavLink"][aria-current="page"] { background: #ff4d14; }
-[data-testid="stSidebarNavLink"][aria-current="page"] * { color: #000; }
+[class*="st-key-lead"] [data-testid="stMetricValue"] { color: #e8917a; }
+[data-testid="stSidebarNavLink"][aria-current="page"] { background: #262626; }
+[data-testid="stBaseButton-primaryFormSubmit"] {
+  background: #fff; border-color: #fff; color: #000;
+}
+[data-testid="stBaseButton-primaryFormSubmit"]:hover {
+  background: #d9d9d9; border-color: #d9d9d9; color: #000;
+}
 </style>
 """
 
@@ -55,7 +59,7 @@ def apply_style() -> None:
 
 
 def lead_metric(column, label: str, value: str) -> None:
-    """Draw the most important number of a section on an orange card."""
+    """Draw the most important number of a section in the accent colour."""
     with column.container(key=f"lead-{label.lower().replace(' ', '-')}"):
         st.metric(label, value, border=True)
 
