@@ -101,14 +101,14 @@ def _burst(link, live):
         f"occupied {(1 + link.rolloff) * link.symbol_rate_hz / 1e6:.3g} MHz.",
     )  # fmt: skip
 
-    left, right = st.columns([5, 6])
+    left, right = st.container(key="pair-top").columns([5, 6])
     with left, card("Constellation Diagram", "constellation", "scatter_plot", _pick):
         plot(constellation_fig(result, height=430), "cc-constellation")
         st.caption(_totals(link, record, wrong_bits, n_bits))
     with right, card("BER vs SNR", "ber", "bar_chart"):
         _ber_curves(link)
 
-    left, right = st.columns([8, 5])
+    left, right = st.container(key="pair-middle").columns([8, 5])
     with left, card("Transmission Pipeline", "pipeline", "stacks"):
         st.html(pipeline_html(result, burst_db))
         st.caption(
@@ -123,7 +123,7 @@ def _burst(link, live):
             )
         )  # fmt: skip
 
-    left, right = st.columns(2)
+    left, right = st.container(key="pair-bottom").columns(2)
     with left, card("Received Waveform", "waveform", "graphic_eq"):
         plot(waveform_fig(result, "rx", height=440), "cc-waveform")
     with right, card("Adaptive Decision History", "history", "timeline"):
