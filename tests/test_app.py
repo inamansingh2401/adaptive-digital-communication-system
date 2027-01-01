@@ -29,7 +29,9 @@ def _open(name: str, **state) -> AppTest:
 def test_main_page_loads():
     app = AppTest.from_file(str(MAIN), default_timeout=60).run()
     assert not app.exception and not app.error
-    assert app.title[0].value == "Control Center"
+    assert any(
+        "Adaptive Digital Communication" in h.proto.body for h in app.get("html")
+    )
 
 
 @pytest.mark.parametrize("kind", ["AWGN", "Rayleigh"])
@@ -58,7 +60,9 @@ def test_invalid_settings_show_a_message():
 
 
 def _metrics(app) -> dict:
-    return {m.label: m.value for m in app.metric}
+    shown = {m.label: m.value for m in app.metric}
+    shown["efficiency"] = {m.label: m.delta for m in app.metric}.get("Throughput")
+    return shown
 
 
 @pytest.mark.parametrize(
@@ -73,14 +77,14 @@ def test_control_center_numbers_match_a_separate_calculation(scheme, esn0):
     k = {"BPSK": 1, "QPSK": 2, "16-QAM": 4}[scheme]
     packets = wrong[: wrong.size // 128 * 128].reshape(-1, 128)
     goodput = k * np.mean(packets.sum(axis=1) == 0)
-    assert _number(shown["Bit error rate"]) == pytest.approx(wrong.mean(), rel=0.05)
+    assert _number(shown["BER"]) == pytest.approx(wrong.mean(), rel=0.05)
     receiver = _metrics(_open("receiver-analysis", scheme=scheme, esn0=esn0, n=5000,
                               rolloff=0.5))  # fmt: skip
     assert _number(receiver["Symbol error rate"]) == pytest.approx(
         wrong.reshape(-1, k).any(axis=1).mean(), rel=0.05
     )
-    assert shown["Throughput (goodput)"] == rate(goodput * 1e6)
-    assert float(shown["Spectral efficiency (bit/s/Hz)"]) == pytest.approx(
+    assert shown["Throughput"] == rate(goodput * 1e6)
+    assert float(shown["efficiency"].split()[0]) == pytest.approx(
         goodput / 1.5, abs=6e-3
     )
 
@@ -143,6 +147,16 @@ def test_auto_waits_for_hysteresis_only_on_the_way_up():
     assert " BPSK " in _status(app)
 
 
+def test_panel_controls_change_the_sidebar_setting():
+    app = _open("control-center", esn0=20.0)
+    app.toggle(key="auto").set_value(False).run()
+    assert app.session_state["scheme"] == "16-QAM"  # keeps the scheme in use
+    app.selectbox(key="pick").set_value("BPSK").run()
+    assert app.session_state["scheme"] == "BPSK" and " BPSK " in _status(app)
+    app.toggle(key="auto").set_value(True).run()
+    assert app.session_state["scheme"] == "Auto" and " 16-QAM " in _status(app)
+
+
 def test_target_ber_moves_the_switching_point():
     assert " QPSK " in _status(_open("control-center", esn0=11.0, target="10⁻³"))
     assert " BPSK " in _status(_open("control-center", esn0=11.0, target="10⁻⁵"))
@@ -155,7 +169,7 @@ def test_live_mode_simulates_a_new_burst_each_time():
         app.run()
         link = LinkConfig("BPSK", "AWGN", 2.0, seed=DEFAULT_SEED + burst)
         r = simulate_waveform(link)
-        assert _number(_metrics(app)["Bit error rate"]) == pytest.approx(
+        assert _number(_metrics(app)["BER"]) == pytest.approx(
             np.mean(r.tx_bits != r.rx_bits), rel=0.05
         )
         totals.append(app.session_state["bursts"]["bits"])

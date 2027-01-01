@@ -1,10 +1,9 @@
 """Plotly figures drawn from finished results. Nothing is simulated here.
 
-Each scheme keeps one colour and marker everywhere. In the dark theme of the
-dashboard only black, gold and white are used: grey dotted BPSK, white dashed QPSK and
-solid gold 16-QAM. They also differ in lightness, line style, marker and label. On
-signal plots, gold is what was received or measured, and white is the clean reference
-or, as a cross, a wrong decision.
+Each scheme keeps one colour, line style and marker everywhere: grey dotted BPSK, light
+violet dashed QPSK and solid deep violet 16-QAM. They also differ in lightness and carry
+labels. On signal plots, violet is what was received or measured, and near-black is the
+clean reference or, as a cross, a wrong decision.
 """
 
 from __future__ import annotations
@@ -32,11 +31,11 @@ THEMES = {
         "series": ("#9b9993", "#f0eee7", "#d0a52c"),
     },
     "light": {
-        "surface": "#ffffff", "ink": "#111111", "muted": "#666666",
-        "grid": "#e8e8e8", "axis": "#c4c4c4",
-        "signal": "#d9731a", "measured": "#0b8f7c", "wrong": "#d9731a",
-        "plain": "#8c8c8c",
-        "series": ("#0b8f7c", "#d9731a", "#8a3fb0"),
+        "surface": "#ffffff", "ink": "#17151b", "muted": "#625c6b",
+        "grid": "#f0ebf6", "axis": "#cbbfdb",
+        "signal": "#17151b", "measured": "#7655a6", "wrong": "#17151b",
+        "plain": "#b9a8d3",
+        "series": ("#6a6472", "#a47fdb", "#542b83"),
     },
 }  # fmt: skip
 DASHES = ("solid", "8px,4px", "2px,3px", "10px,4px,2px,4px")  # one per experiment
@@ -45,7 +44,7 @@ SYMBOLS = ("circle", "diamond", "square")  # so schemes differ without colour to
 
 
 def _theme(name: str) -> dict:
-    return THEMES["light" if name == "light" else "dark"]
+    return THEMES["dark" if name == "dark" else "light"]
 
 
 def _colour(scheme: Modulation, t: dict) -> str:
@@ -116,7 +115,7 @@ def waveform_fig(
     result: LinkResult,
     kind: str = "tx",
     n_symbols: int = 24,
-    theme: str = "dark",
+    theme: str = "light",
     height: int = 440,
 ) -> go.Figure:
     """Plot I and Q against time for the first symbols.
@@ -166,7 +165,7 @@ def waveform_fig(
 
 
 def passband_fig(
-    time_s: NDArray, carrier_wave: NDArray, envelope: NDArray, theme: str = "dark"
+    time_s: NDArray, carrier_wave: NDArray, envelope: NDArray, theme: str = "light"
 ) -> go.Figure:
     """Plot the real signal on a carrier with its envelope."""
     t = _theme(theme)
@@ -182,7 +181,7 @@ def passband_fig(
 
 
 def psd_fig(
-    result: LinkResult, received: bool = False, theme: str = "dark"
+    result: LinkResult, received: bool = False, theme: str = "light"
 ) -> go.Figure:
     """Plot the estimated spectrum over the theoretical one."""
     t, c = _theme(theme), result.config
@@ -213,7 +212,7 @@ def psd_fig(
     return _style(fig, t, 360, hovermode="x unified")
 
 
-def eye_fig(result: LinkResult, n_traces: int = 150, theme: str = "dark") -> go.Figure:
+def eye_fig(result: LinkResult, n_traces: int = 150, theme: str = "light") -> go.Figure:
     """Overlay two-symbol windows of the equalised matched filter output."""
     t, c = _theme(theme), result.config
     n_traces = min(n_traces, c.n_symbols - 2)
@@ -240,7 +239,7 @@ def constellation_fig(
     result: LinkResult,
     equalised: bool = True,
     max_points: int = 3000,
-    theme: str = "dark",
+    theme: str = "light",
     height: int = 540,
 ) -> go.Figure:
     """Plot received symbols, ideal points and decision boundaries."""
@@ -296,7 +295,7 @@ def constellation_fig(
     return _style(fig, t, height)
 
 
-def fading_fig(power_db: NDArray, theme: str = "dark") -> go.Figure:
+def fading_fig(power_db: NDArray, theme: str = "light") -> go.Figure:
     """Plot channel gain power over blocks."""
     t = _theme(theme)
     fig = go.Figure([_line(np.arange(power_db.size), power_db, "", t["signal"])])
@@ -311,7 +310,7 @@ def ber_fig(
     metric: str = "ber",
     axis: str = "Es/N0",
     target_ber: float | None = None,
-    theme: str = "dark",
+    theme: str = "light",
     height: int = 520,
     marked: tuple[Modulation, float, float] | None = None,
 ) -> go.Figure:
@@ -414,7 +413,7 @@ def _name_curves(fig, curves, lowest, target_ber) -> None:
         fig.add_annotation(x=x, y=y, text=text, showarrow=False, **where)
 
 
-def experiment_fig(runs: dict[str, list[BerCurve]], theme: str = "dark") -> go.Figure:
+def experiment_fig(runs: dict[str, list[BerCurve]], theme: str = "light") -> go.Figure:
     """Overlay the simulated BER of several experiments.
 
     Colour shows the scheme, line style shows the experiment.
@@ -458,7 +457,7 @@ def goodput_fig(
     curves: list[BerCurve],
     symbol_rate_hz: float,
     target_ber: float,
-    theme: str = "dark",
+    theme: str = "light",
 ) -> go.Figure:
     """Plot simulated goodput, and the fastest scheme within the target BER.
 
@@ -496,7 +495,7 @@ def goodput_fig(
     return _style(fig, t, 420, hovermode="x unified")
 
 
-def adaptive_fig(trace: AdaptiveTrace, theme: str = "dark") -> go.Figure:
+def adaptive_fig(trace: AdaptiveTrace, theme: str = "light") -> go.Figure:
     """Plot SNR coloured by the chosen scheme, the scheme, and the BER."""
     t, target = _theme(theme), trace.config.target_ber
     block = np.arange(trace.esn0_true_db.size)
@@ -546,7 +545,7 @@ def adaptive_fig(trace: AdaptiveTrace, theme: str = "dark") -> go.Figure:
 
 
 def history_fig(
-    trace: AdaptiveTrace, height: int = 400, theme: str = "dark"
+    trace: AdaptiveTrace, height: int = 400, theme: str = "light"
 ) -> go.Figure:
     """Plot the SNR of a run coloured by the scheme used, with every switch marked."""
     t = _theme(theme)
@@ -585,7 +584,7 @@ def _snr_by_scheme(fig, trace, t, **where) -> None:
 
 def comparison_fig(
     names: list[str], goodput_mbps: list[float], errors: list[int], bits: list[int],
-    target_ber: float, theme: str = "dark",
+    target_ber: float, theme: str = "light",
 ) -> go.Figure:  # fmt: skip
     """Compare goodput and BER of the adaptive run with fixed schemes.
 

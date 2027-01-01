@@ -50,15 +50,68 @@ def fixed(config: AdaptiveConfig, scheme: Modulation):
 
 _CSS = """
 <style>
-.stApp { --line: #353432; --gold: #d0a52c; --quiet: #aba9a3; --ink: #f0eee7; }
-[data-testid="stMainBlockContainer"] { padding-top: 3.2rem; max-width: 100rem; }
-[data-testid="stSidebar"] { border-right: 1px solid var(--line); }
-[data-testid="stForm"] { border-width: 1px 0; border-radius: 0; padding: 1.2rem 0; }
-h1 { letter-spacing: -0.015em; }
-[data-testid="stMetric"] {
-  background: none; border: 0; padding: 0; margin: 0.4rem 0;
+.stApp {
+  --violet: #7655a6; --deep: #542b83; --tint: #f7f3fc; --pearl: #eae7e2;
+  --line: #e2d8ef; --quiet: #625c6b; --ink: #17151b;
+  --lift: 0 1px 2px rgb(84 43 131 / 5%), 0 8px 24px rgb(84 43 131 / 9%);
 }
-[data-testid="stMetric"] > div { padding: 0; }
+[data-testid="stMain"] {
+  background:
+    url("app/static/waves.svg") no-repeat right top / 52rem auto,
+    linear-gradient(120deg, #fff 45%, var(--tint));
+}
+[data-testid="stHeader"] { background: none; }
+[data-testid="stMainBlockContainer"] {
+  padding: 2.4rem clamp(1rem, 3vw, 3rem) 3rem; max-width: 104rem;
+}
+h1 { letter-spacing: -0.02em; }
+.title {
+  display: flex; flex-direction: column; gap: 0.15rem; padding-left: 1.1rem;
+  border-left: 0.5rem solid var(--violet); border-radius: 0.2rem; color: var(--ink);
+}
+.title h1 {
+  margin: 0; padding: 0; font-size: 1.95rem; line-height: 1.2; font-weight: 650;
+}
+.title span { color: var(--quiet); }
+.title span.topics {
+  text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.8125rem;
+}
+.state {
+  display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.5rem 1.1rem;
+  border: 1px solid var(--line); border-radius: 2rem; background: #fff;
+  box-shadow: var(--lift); color: var(--deep); font-weight: 500; white-space: nowrap;
+}
+.state::before {
+  content: ""; width: 0.75rem; height: 0.75rem; border-radius: 50%;
+  background: var(--violet);
+}
+.state.still::before { background: none; box-shadow: inset 0 0 0 2px #9b80c4; }
+
+[data-testid="stSidebar"] { border-right: 1px solid var(--line); }
+[data-testid="stSidebarContent"] {
+  background: url("app/static/horizon.svg") no-repeat center bottom / 100% auto local;
+  scrollbar-gutter: auto;
+}
+[data-testid="stSidebarUserContent"] { padding-bottom: 15rem; }
+[data-testid="stSidebar"] [data-testid="stButtonGroup"] button { padding: 0 0.5rem; }
+[data-testid="stSidebarNavLink"] { padding-block: 0.4rem; }
+[data-testid="stSidebarNavLink"][aria-current="page"] {
+  background: linear-gradient(100deg, var(--deep), var(--violet));
+  box-shadow: var(--lift);
+}
+[data-testid="stSidebarNavLink"][aria-current="page"] * {
+  color: #fff; font-weight: 600;
+}
+[data-testid="stBaseButton-primaryFormSubmit"] {
+  background: linear-gradient(#8062af, var(--violet)); border-color: var(--violet);
+}
+[data-testid="stBaseButton-primaryFormSubmit"],
+[data-testid="stBaseButton-primaryFormSubmit"]:hover { color: #fff; }
+
+[data-testid="stMetric"], [data-testid="stForm"], [class*="st-key-card-"] {
+  background: #fff; border: 1px solid var(--line); border-radius: 0.75rem;
+  box-shadow: var(--lift);
+}
 [data-testid="stMetricValue"] {
   font-variant-numeric: tabular-nums; height: 2.6rem; line-height: 2.6rem;
 }
@@ -67,40 +120,84 @@ h1 { letter-spacing: -0.015em; }
   color: var(--quiet); background: none; padding: 0;
   height: 1.4rem; line-height: 1.4rem;
 }
-[class*="st-key-lead"] [data-testid="stMetricValue"] { color: var(--gold); }
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] button { padding: 0 0.5rem; }
-[data-testid="stSidebarNavLink"][aria-current="page"] {
-  background: none;
-}
-[data-testid="stSidebarNavLink"][aria-current="page"] * { color: var(--gold); }
-[data-testid="stBaseButton-primaryFormSubmit"],
-[data-testid="stBaseButton-primaryFormSubmit"]:hover { color: #171717; }
+[class*="st-key-lead"] [data-testid="stMetricValue"] { color: var(--violet); }
 
-.status {
-  display: flex; flex-wrap: wrap; gap: 0 3rem; margin: 0.5rem 0 1rem;
-  color: var(--ink);
+[class*="st-key-kpi-"] [data-testid="stMetric"] {
+  position: relative; overflow: hidden; padding: 1.1rem 0.5rem 1rem 5.2rem;
 }
+[class*="st-key-kpi-"] [data-testid="stMetric"] > div { padding: 0; }
+[class*="st-key-kpi-"] [data-testid="stMetric"]::before {
+  position: absolute; left: 1rem; top: 1.2rem; width: 3.2rem; height: 3.2rem;
+  display: grid; place-items: center; border-radius: 0.6rem; background: #ece3f8;
+  color: var(--deep); font: 400 1.9rem/1 "Material Symbols Rounded";
+  font-feature-settings: "liga";
+}
+.st-key-kpi-modulation [data-testid="stMetric"]::before { content: "memory"; }
+.st-key-kpi-snr [data-testid="stMetric"]::before { content: "signal_cellular_alt"; }
+.st-key-kpi-ber [data-testid="stMetric"]::before { content: "target"; }
+.st-key-kpi-throughput [data-testid="stMetric"]::before { content: "stacks"; }
+[class*="st-key-kpi-"] [data-testid="stMetric"]::after {
+  content: ""; position: absolute; right: 0; bottom: 0; width: 2.1rem; height: 2.1rem;
+  background: linear-gradient(135deg, transparent 50%, #e2d3f5 50%);
+}
+[class*="st-key-kpi-"] [data-testid="stMetricLabel"] { color: var(--ink); }
+[class*="st-key-kpi-"] [data-testid="stMetricValue"] {
+  color: var(--deep); font-size: 1.65rem; height: 2.2rem; line-height: 2.2rem;
+}
+
+[class*="st-key-card-"] { padding: 0 1.1rem 1rem; overflow: hidden; gap: 0.6rem; }
+[class*="st-key-head-"] {
+  margin: 0 -1.1rem; padding: 0.55rem 1.1rem; min-height: 3.6rem; flex-wrap: nowrap;
+  width: calc(100% + 2.2rem); max-width: none;
+  background:
+    linear-gradient(125deg, transparent calc(100% - 8rem),
+      #e9dff6 0 calc(100% - 5.5rem), transparent 0 calc(100% - 5rem), #e9dff6 0),
+    linear-gradient(#fbf8fe, #f0e8fa);
+  border-bottom: 1px solid var(--line);
+}
+.card-title {
+  display: flex; align-items: center; gap: 0.8rem; color: var(--ink);
+  font-size: 1.15rem; font-weight: 600; white-space: nowrap;
+}
+.card-title i {
+  color: var(--deep); font: 400 1.6rem/1 "Material Symbols Rounded";
+  font-feature-settings: "liga";
+}
+.st-key-pick div:has(> [role="combobox"]), .st-key-pick [role="group"] {
+  background: #fff; border-radius: 2rem;
+}
+
+.status { color: var(--ink); }
 .status p { margin: 0; color: var(--quiet); font-size: 0.875rem; line-height: 1.45; }
-.status .now { flex: 1 1 15rem; }
-.status .now span { color: var(--quiet); font-size: 0.875rem; }
+.status .now { display: grid; grid-template-columns: auto 1fr; }
+.status .now > div { display: flex; flex-direction: column; gap: 0.5rem; }
+.status .now > div + div {
+  margin-left: 1rem; padding-left: 1rem; border-left: 1px solid var(--line);
+}
+.status .now span { font-size: 0.9375rem; }
 .status .now strong {
-  display: block; color: var(--gold); font-size: 3.6rem; line-height: 1.12;
-  font-weight: 650; letter-spacing: -0.03em;
+  padding: 0.55rem 1.3rem; border-radius: 2rem; color: #fff; text-align: center;
+  background: linear-gradient(100deg, var(--deep), var(--violet));
+  font-size: 1.2rem; font-weight: 600;
 }
-.status .scale { flex: 4 1 30rem; padding: 2rem 0 0; }
-.status .bar { position: relative; height: 1.9rem; }
+.status .now p {
+  padding: 0.55rem 0.8rem; border-left: 4px solid var(--violet);
+  border-radius: 0.4rem; background: #f0e8fa; color: var(--ink); font-size: 0.9375rem;
+}
+.status .scale { padding: 2.6rem 0 0; }
+.status .bar { position: relative; height: 1.7rem; }
 .status .zone {
-  position: absolute; inset-block: 0; border-right: 3px solid #171717;
-  background: #3a3937;
+  position: absolute; inset-block: 0; border-right: 3px solid #fff;
+  background: #ddd2ec;
 }
-.status .zone:first-child { background: #242322; }
-.status .zone.on { background: var(--gold); }
+.status .zone:first-child { background: var(--pearl); }
+.status .zone.on { background: linear-gradient(#8a6db6, var(--violet)); }
 .status .zone b {
-  position: absolute; top: calc(100% + 0.35rem); left: 0; right: 0; overflow: hidden;
-  text-align: center; white-space: nowrap; text-overflow: ellipsis;
+  position: absolute; top: calc(100% + 0.35rem); left: -3rem; right: -3rem;
+  text-align: center; white-space: nowrap;
   color: var(--quiet); font-size: 0.875rem; font-weight: 500;
 }
-.status .zone.on b { color: var(--ink); font-weight: 650; }
+.status .zone.on b { color: var(--deep); font-weight: 650; }
 .status .bar u {
   position: absolute; inset-block: 0; border-left: 2px dotted var(--ink);
 }
@@ -110,8 +207,8 @@ h1 { letter-spacing: -0.015em; }
 }
 .status .mark b {
   position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
-  padding: 0.1rem 0.5rem; border-radius: 0.2rem; white-space: nowrap;
-  background: var(--ink); color: #171717; font-size: 0.875rem;
+  padding: 0.1rem 0.5rem; border-radius: 0.3rem; white-space: nowrap;
+  background: var(--ink); color: #fff; font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 .status .ticks { position: relative; height: 1.7rem; margin-top: 1.8rem; }
@@ -120,31 +217,32 @@ h1 { letter-spacing: -0.015em; }
   font-size: 0.8125rem; color: var(--quiet); font-variant-numeric: tabular-nums;
 }
 
-.chain { display: flex; flex-wrap: wrap; gap: 1.5rem 2.6rem; color: var(--ink); }
-.chain section {
-  position: relative; min-width: 0;
+.chain { display: flex; gap: 1.5rem; padding: 0.8rem 0 0.2rem; color: var(--ink); }
+.chain figure {
+  position: relative; flex: 1 1 0; min-width: 0; margin: 0; padding: 1rem 0.4rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
+  border: 1px solid var(--line); border-radius: 0.7rem; background: #fff;
+  box-shadow: var(--lift); text-align: center; line-height: 1.3;
 }
-.chain section + section::before {
-  content: ""; position: absolute; left: -1.8rem; top: 50%; width: 0.6rem;
-  height: 0.6rem; border: solid var(--quiet); border-width: 2px 2px 0 0;
-  transform: rotate(45deg);
+.chain figure.channel {
+  background: linear-gradient(#efe4fc, #dfccf6); border-color: #c5a9e8;
 }
-.chain header {
-  display: flex; flex-direction: column; padding: 0 0 0.6rem;
-  border-bottom: 1px solid var(--line);
+.chain figure + figure::before {
+  content: "arrow_forward"; position: absolute; right: 100%; top: 50%; width: 1.5rem;
+  margin-top: -0.6rem; color: var(--deep);
+  font: 600 1.2rem/1 "Material Symbols Rounded"; font-feature-settings: "liga";
+  text-align: center;
 }
-.chain header span, .chain figcaption { color: var(--quiet); font-size: 0.875rem; }
-.chain header span { font-variant-numeric: tabular-nums; }
-.chain section > div { display: flex; }
-.chain figure { flex: 1 1 0; min-width: 0; margin: 0; padding: 0.7rem 0.6rem; }
-.chain figure img { display: block; width: 100%; height: auto; }
-.chain figcaption { text-align: center; }
+.chain img { width: 100%; max-width: 9rem; height: auto; margin-bottom: 0.4rem; }
+.chain b { font-size: 0.9375rem; font-weight: 600; }
+.chain span { color: var(--quiet); font-size: 0.8125rem; }
 
 @media (max-width: 50rem) {
   .status .zone b { font-size: 0.75rem; }
-  .chain section { flex-basis: 100% !important; }
-  .chain figure img { max-height: 7rem; }
-  .chain section + section::before { left: 50%; top: -1.25rem; rotate: 90deg; }
+  .chain { flex-direction: column; }
+  .chain figure + figure::before {
+    right: 50%; top: -1.35rem; margin: 0 -0.75rem 0 0; rotate: 90deg;
+  }
 }
 </style>
 """
@@ -153,6 +251,34 @@ h1 { letter-spacing: -0.015em; }
 def apply_style() -> None:
     """Add what the theme file cannot express."""
     st.html(_CSS)
+
+
+def card(title: str, key: str, icon: str, control=None):
+    """Open a raised panel. ``control`` draws a widget at the right of its title."""
+    panel = st.container(key=f"card-{key}", height="stretch")
+    head = panel.container(
+        key=f"head-{key}", horizontal=True, vertical_alignment="center"
+    )
+    with head:
+        st.html(f"<div class='card-title'><i>{icon}</i>{title}</div>", width="stretch")
+        if control:
+            control()
+    return panel
+
+
+def page_title(title: str, detail: str, topics: bool = False) -> None:
+    """Draw the title beside its violet bar."""
+    kind = " class='topics'" if topics else ""
+    st.html(f"<div class='title'><h1>{title}</h1><span{kind}>{detail}</span></div>")
+
+
+def kpi(column, key: str, label: str, value: str, detail: str, tip: str) -> None:
+    """Draw one of the main numbers with its icon."""
+    with column.container(key=f"kpi-{key}"):
+        st.metric(
+            label, value, delta=detail, delta_color="off", delta_arrow="off",
+            border=True, help=tip,
+        )  # fmt: skip
 
 
 def lead_metric(column, label: str, value: str, **options) -> None:

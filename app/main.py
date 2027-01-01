@@ -17,7 +17,7 @@ SRC = str(APP.parent / "src")
 if SRC not in sys.path:  # Streamlit runs this file again on every click
     sys.path.insert(0, SRC)
 
-from runner import TARGETS, apply_style, automatic, resolve_scheme
+from runner import TARGETS, apply_style, automatic, page_title, resolve_scheme
 from sections import (
     adaptive_intelligence,
     channel_analyzer,
@@ -30,6 +30,8 @@ from sections import (
 
 from adcs.config import DEFAULT_SEED, ChannelType, LinkConfig, Modulation
 from adcs.validation import ConfigError
+
+PROJECT = "Adaptive Digital Communication System"
 
 # Title, icon, what it answers, module.
 SECTIONS = {
@@ -128,8 +130,8 @@ def show(name: str) -> None:
     title, _, purpose, module = SECTIONS[name]
     link = link_settings(name)
     apply_style()
-    st.title(title)
-    st.markdown(purpose)
+    if name != "control-center":  # draws the project title and its status itself
+        page_title(title, purpose)
     try:
         module.render(link)
     except ConfigError as error:
@@ -138,7 +140,7 @@ def show(name: str) -> None:
 
 def main() -> None:
     st.set_page_config(
-        page_title="Adaptive Digital Communication System",
+        page_title=PROJECT,
         page_icon=":material/cell_tower:",
         layout="wide",
     )

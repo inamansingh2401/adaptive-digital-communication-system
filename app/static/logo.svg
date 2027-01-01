@@ -1,3 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 40" width="210" height="40">
-<g fill="#F0EEE7"><circle cx="7" cy="9" r="3"/><circle cx="18" cy="9" r="3"/><circle cx="29" cy="9" r="3"/><circle cx="7" cy="20" r="3"/><circle cx="29" cy="20" r="3"/><circle cx="7" cy="31" r="3"/><circle cx="18" cy="31" r="3"/><circle cx="29" cy="31" r="3"/></g><circle cx="18" cy="20" r="4.5" fill="#D0A52C"/>
-<g fill="#F0EEE7" font-family="Archivo, Arial, sans-serif" font-size="13.5" font-weight="600"><text x="44" y="17">Adaptive Digital</text><text x="44" y="34">Communication System</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 44" width="170" height="44">
+<path d="M2 22h8l4-7 5 17 6-29 6 37 5-24 4 6h8" fill="none" stroke="#7655a6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="60" y="31" fill="#17151b" font-family="Archivo, Arial, sans-serif" font-size="27" font-weight="700">ADCS</text></svg>

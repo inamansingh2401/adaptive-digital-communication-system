@@ -14,12 +14,12 @@ def _at(db: float) -> float:
 
 def status_html(
     scheme: Modulation, burst_db: float, target: float, hysteresis_db: float,
-    reason: str, source: str,
+    reason: str,
 ) -> str:  # fmt: skip
-    """Return the scheme in use beside an SNR scale split at the thresholds."""
+    """Return the scheme in use above an SNR scale split at the thresholds."""
     limits = thresholds(target)
     edges = [LOW, *limits.values(), HIGH]
-    names = ["No scheme meets the target", *limits]
+    names = ["Below target", *limits]
     zones = []
     for name, left, right in zip(names, edges, edges[1:], strict=False):
         used = name == scheme
@@ -36,13 +36,14 @@ def status_html(
     ]
     return (
         "<div class='status'>"
-        f"<div class='now'><span>{source}</span><strong>{scheme}</strong>"
-        f"<p>{reason}</p></div>"
+        "<div class='now'><div><span>Current decision</span>"
+        f"<strong>{scheme}</strong></div><div><span>Reason</span><p>{reason}</p></div>"
+        "</div>"
         f"<div class='scale'><div class='bar'>{''.join(zones)}{''.join(ups)}"
         f"<div class='mark' style='left:{_at(burst_db):.2f}%'>"
         f"<b>{burst_db:.1f} dB</b></div></div>"
         f"<div class='ticks'>{''.join(ticks)}</div>"
-        f"<p>Es/N0 in dB. A scheme meets the target BER from its threshold upwards. "
-        f"Dotted lines are where Auto steps up, {hysteresis_db:g} dB later.</p>"
+        f"<p>Thresholds in dB. Dotted lines, {hysteresis_db:g} dB higher, are where "
+        "Auto steps up.</p>"
         "</div></div>"
     )

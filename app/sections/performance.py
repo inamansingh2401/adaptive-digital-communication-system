@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import streamlit as st
-from runner import compare, error_rate, plot, target_ber
+from runner import card, compare, error_rate, plot, target_ber
 
 from adcs import theory
 from adcs.config import PACKET_BITS, Modulation, StopRule
@@ -59,8 +59,7 @@ def render(link):
     here = float(getattr(theory, name)(link.scheme, link.channel, link.esn0_db))
     marked = (link.scheme, link.esn0_db, here)
     left, right = st.columns(2)
-    with left:
-        st.subheader(f"{metric} error rate")
+    with left, card(f"{metric} error rate vs SNR", "ber", "bar_chart"):
         target = target_ber() if name == "ber" else None
         plot(ber_fig(curves, name, axis, target, marked=marked), "ber-main")
         st.caption(
@@ -73,8 +72,7 @@ def render(link):
                 else ""
             )
         )
-    with right:
-        st.subheader("Goodput")
+    with right, card("Goodput vs SNR", "goodput", "stacks"):
         figure = goodput_fig(curves, link.symbol_rate_hz, target_ber())
         plot(figure.update_layout(height=520), "ber-rate")
         st.caption(
@@ -83,10 +81,10 @@ def render(link):
             "damaged."
         )
 
-    st.subheader("Side by side at one SNR")
-    nearest = min(grid, key=lambda db: abs(db - link.esn0_db))
-    db = st.select_slider("Compare at Es/N0 (dB)", grid, value=nearest)
-    _at_one_snr(link, curves, grid.index(db))
+    with card("Side by side at one SNR", "side", "table_rows"):
+        nearest = min(grid, key=lambda db: abs(db - link.esn0_db))
+        db = st.select_slider("Compare at Es/N0 (dB)", grid, value=nearest)
+        _at_one_snr(link, curves, grid.index(db))
     with st.expander("Every simulated point"):
         _points(curves)
 

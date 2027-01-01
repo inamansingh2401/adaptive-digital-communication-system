@@ -8,9 +8,11 @@ import streamlit as st
 from runner import (
     adaptive,
     automatic,
+    card,
     compare,
     error_rate,
-    lead_metric,
+    kpi,
+    page_title,
     plot,
     rate,
     resolve_scheme,
@@ -33,28 +35,33 @@ HYSTERESIS_DB = AdaptiveConfig.hysteresis_db
 
 
 def render(link):
-    live = st.toggle(
-        "Live: keep sending new bursts", key="live",
-        help="Simulates a new burst every 1.5 seconds, with new data, noise and "
-        "fading. Off shows one reproducible burst.",
-    )  # fmt: skip
-    st.fragment(_burst, run_every=LIVE_SECONDS if live else None)(link, live)
-
-    left, right = st.columns(2)
+    left, right = st.columns([5, 2], vertical_alignment="center")
     with left:
-        st.subheader("Bit error rate against SNR")
-        _ber_curves(link)
-    with right:
-        st.subheader("Adaptive decision history")
-        _history(link)
+        page_title(
+            "Adaptive Digital Communication System",
+            "Modulation &nbsp;•&nbsp; Channel &nbsp;•&nbsp; Adaptation", topics=True,
+        )  # fmt: skip
+    with right.container(horizontal=True, horizontal_alignment="right",
+                         vertical_alignment="center"):  # fmt: skip
+        live = st.toggle(
+            "Live", key="live",
+            help="Simulates a new burst every 1.5 seconds, with new data, noise and "
+            "fading. Off shows one reproducible burst.",
+        )  # fmt: skip
+        state, kind = ("Simulation running", "") if live else ("Single burst", " still")
+        st.html(f"<div class='state{kind}'>{state}</div>", width="content")
+    st.fragment(_burst, run_every=LIVE_SECONDS if live else None)(link, live)
 
 
 def _burst(link, live):
     """Simulate and draw one burst. In live mode every call sends the next one."""
+    if st.session_state.pop("scheme_changed", False):
+        st.rerun()  # redraw the sidebar and the other panels too
     record = _next_burst(link, live)
     link = replace(link, seed=(link.seed + record["burst"]) % 2**32)
     if automatic():
         link = resolve_scheme(link)
+    st.session_state["active"] = str(link.scheme)
     result = waveform(link)
     k = link.scheme.bits_per_symbol
     n_bits = result.tx_bits.size
@@ -68,63 +75,95 @@ def _burst(link, live):
     record["errors"] += wrong_bits
     record["bits"] += n_bits
 
-    st.html(
-        status_html(
-            link.scheme, burst_db, target_ber(), HYSTERESIS_DB,
-            _reason(link.scheme, burst_db),
-            "Modulation in use, chosen by Auto"
-            if automatic() else "Modulation in use, set by you",
-        )
+    cols = st.columns(4)
+    kpi(
+        cols[0], "modulation", "Modulation", str(link.scheme),
+        "chosen by Auto" if automatic() else "set by you",
+        f"{k} bit{'s' * (k > 1)} per symbol.",
+    )  # fmt: skip
+    kpi(
+        cols[1], "snr", "SNR", f"{burst_db:.1f} dB",
+        f"{burst_db - link.esn0_db:+.1f} dB from fading"
+        if link.channel == "Rayleigh" else "Es/N0, this burst",
+        "Energy per symbol over noise density, this burst's fading included.",
+    )  # fmt: skip
+    kpi(
+        cols[2], "ber", "BER", error_rate(wrong_bits, n_bits),
+        f"theory {sci(expected)}",
+        f"Theory is for this burst's own SNR of {burst_db:.1f} dB, fading included. "
+        f"Symbol error rate: {error_rate(wrong_symbols, link.n_symbols)}.",
+    )  # fmt: skip
+    kpi(
+        cols[3], "throughput", "Throughput", rate(goodput),
+        f"{efficiency:.2f} bit/s/Hz",
+        f"Goodput: counts only {PACKET_BITS}-bit packets that arrive without any "
+        f"error, {intact} of {packets} here. Spectral efficiency is goodput over the "
+        f"occupied {(1 + link.rolloff) * link.symbol_rate_hz / 1e6:.3g} MHz.",
     )  # fmt: skip
 
-    cols = st.columns(4)
-    fade = f"{burst_db - link.esn0_db:+.1f} dB from fading"
-    cols[0].metric(
-        "SNR of this burst", f"{burst_db:.1f} dB", border=True,
-        delta=fade if link.channel == "Rayleigh" else "set in the sidebar",
-        delta_color="off", delta_arrow="off",
-    )  # fmt: skip
-    lead_metric(
-        cols[1], "Bit error rate", error_rate(wrong_bits, n_bits),
-        delta=f"theory {sci(expected)}", delta_color="off", delta_arrow="off",
-        help=f"Theory is for this burst's own SNR of {burst_db:.1f} dB, fading "
-        f"included. Symbol error rate: {error_rate(wrong_symbols, link.n_symbols)}.",
-    )  # fmt: skip
-    cols[2].metric(
-        "Throughput (goodput)", rate(goodput), border=True,
-        delta=f"{intact} of {packets} packets intact", delta_color="off",
-        delta_arrow="off",
-        help=f"Counts only {PACKET_BITS}-bit packets that arrive without any error.",
-    )  # fmt: skip
-    cols[3].metric(
-        "Spectral efficiency (bit/s/Hz)", f"{efficiency:.2f}", border=True,
-        delta=f"{(1 + link.rolloff) * link.symbol_rate_hz / 1e6:.3g} MHz occupied",
-        delta_color="off", delta_arrow="off",
-        help="Goodput over occupied bandwidth.",
-    )  # fmt: skip
-    if record["burst"]:
+    left, right = st.columns([5, 6])
+    with left, card("Constellation Diagram", "constellation", "scatter_plot", _pick):
+        plot(constellation_fig(result, height=430), "cc-constellation")
+        st.caption(_totals(link, record, wrong_bits, n_bits))
+    with right, card("BER vs SNR", "ber", "bar_chart"):
+        _ber_curves(link)
+
+    left, right = st.columns([8, 5])
+    with left, card("Transmission Pipeline", "pipeline", "stacks"):
+        st.html(pipeline_html(result, burst_db))
         st.caption(
+            f"The start of this burst of {link.n_symbols:,} symbols: bits of the first "
+            "4, waveforms of the first 8."
+        )
+    with right, card("Adaptive Modulation", "adaptive", "memory", _auto_switch):
+        st.html(
+            status_html(
+                link.scheme, burst_db, target_ber(), HYSTERESIS_DB,
+                _reason(link.scheme, burst_db),
+            )
+        )  # fmt: skip
+
+    left, right = st.columns(2)
+    with left, card("Received Waveform", "waveform", "graphic_eq"):
+        plot(waveform_fig(result, "rx", height=440), "cc-waveform")
+    with right, card("Adaptive Decision History", "history", "timeline"):
+        _history(link)
+
+
+def _totals(link, record, wrong_bits, n_bits) -> str:
+    if record["burst"]:
+        return (
             f"Burst {record['burst'] + 1}, seed {link.seed}. Across all bursts so far: "
             f"{record['errors']:,} wrong bits out of {record['bits']:,}, a BER of "
             f"{error_rate(record['errors'], record['bits'])}."
         )
-    else:
-        st.caption(
-            f"{wrong_bits:,} wrong bits out of {n_bits:,}. With few errors, expect the "
-            "measured BER to scatter around theory. Performance Analytics runs longer "
-            "tests."
-        )
+    return (
+        f"{wrong_bits:,} wrong bits out of {n_bits:,}. With few errors, expect the "
+        "measured BER to scatter around theory."
+    )
 
-    st.html(pipeline_html(result, wrong_bits, burst_db))
-    st.caption(f"The first 8 symbols of this burst of {link.n_symbols:,}.")
 
-    left, right = st.columns([3, 2])
-    with left:
-        st.subheader("Received waveform")
-        plot(waveform_fig(result, "rx", height=460), "cc-waveform")
-    with right:
-        st.subheader("Constellation")
-        plot(constellation_fig(result, height=460), "cc-constellation")
+def _pick():
+    """Offer the modulation beside the constellation. Same setting as the sidebar."""
+    st.session_state["pick"] = st.session_state["active"]
+    st.selectbox(
+        "Modulation", [str(s) for s in Modulation], key="pick", width=130,
+        label_visibility="collapsed", on_change=_set_scheme, args=("pick",),
+    )  # fmt: skip
+
+
+def _auto_switch():
+    """Turn Auto on, or keep the scheme in use. Same setting as the sidebar."""
+    st.session_state["auto"] = automatic()
+    st.toggle("Auto", key="auto", on_change=_set_scheme, args=("auto",))
+
+
+def _set_scheme(source: str) -> None:
+    chosen = st.session_state[source]
+    if source == "auto":
+        chosen = "Auto" if chosen else st.session_state["active"]
+    st.session_state["scheme"] = chosen
+    st.session_state["scheme_changed"] = True
 
 
 def _next_burst(link, live) -> dict:
@@ -149,22 +188,29 @@ def _reason(scheme, burst_db) -> str:
     limits = thresholds(target_ber())
     usable = [s for s, db in limits.items() if burst_db >= db]
     goal = f"a BER of {st.session_state.get('target', '10⁻³')}"
+    compare = f"SNR {burst_db:.1f} dB {{}} {limits[scheme]:.1f} dB.<br>"
     if not automatic():
-        meets = "meets" if scheme in usable else "misses"
+        meets = (
+            compare.format("≥") + f"{scheme} meets {goal}."
+            if scheme in usable
+            else compare.format("&lt;") + f"{scheme} misses {goal}."
+        )
         auto = next_scheme(
             Modulation.BPSK, burst_db, AdaptiveConfig(target_ber=target_ber())
         )
-        other = "" if auto == scheme else f" Auto would start with {auto}."
-        return f"It {meets} {goal} at this SNR.{other}"
+        return meets + ("" if auto == scheme else f" Auto would start with {auto}.")
     if not usable:
-        return f"No scheme reaches {goal} at this SNR. BPSK is the safest choice."
+        return (
+            compare.format("&lt;")
+            + f"No scheme reaches {goal}. BPSK is the safest choice."
+        )
     if usable[-1] != scheme:
         up = limits[usable[-1]] + HYSTERESIS_DB
         return (
             f"{usable[-1]} would also meet {goal}. Auto steps up to it only at "
             f"{up:.1f} dB, to avoid rapid switching."
         )
-    return f"The fastest scheme that meets {goal} at this SNR."
+    return compare.format("≥") + f"The fastest scheme that meets {goal}."
 
 
 def _ber_curves(link):
@@ -174,7 +220,7 @@ def _ber_curves(link):
     curves = compare(link.channel, grid, StopRule(100, 200_000), link.seed)
     here = float(theory.ber(link.scheme, link.channel, link.esn0_db))
     plot(
-        ber_fig(list(curves.values()), target_ber=target_ber(), height=470,
+        ber_fig(list(curves.values()), target_ber=target_ber(), height=430,
                 marked=(link.scheme, link.esn0_db, here)),
         "cc-ber",
     )  # fmt: skip
@@ -199,7 +245,7 @@ def _history(link):
     )  # fmt: skip
     trace = adaptive(config)
     log = decisions(trace)
-    plot(history_fig(trace, 470), "cc-history")
+    plot(history_fig(trace, 380), "cc-history")
     average = "a constant 20 dB average" if fading else "2 to 24 dB and back"
     st.caption(
         f"A separate run of {config.n_blocks} blocks over {average}, with {len(log)} "
