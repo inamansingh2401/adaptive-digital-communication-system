@@ -16,7 +16,7 @@ from adcs import theory
 from adcs.adaptive import thresholds
 from adcs.config import Modulation
 from adcs.demodulation import QAM16_BOUNDARY
-from adcs.metrics import esn0_to_ebn0_db
+from adcs.metrics import esn0_to_ebn0_db, wilson_interval
 from adcs.modulation import constellation, label_bits
 from adcs.results import AdaptiveTrace, BerCurve, LinkResult
 from adcs.signal_analysis import eye_traces, psd_welch, theoretical_psd
@@ -355,19 +355,23 @@ def ber_fig(
     return fig.update_layout(margin_t=100)
 
 
-def throughput_fig(
+def goodput_fig(
     curves: list[BerCurve],
     symbol_rate_hz: float,
     target_ber: float,
     theme: str = "dark",
 ) -> go.Figure:
-    """Plot simulated throughput, and what the switching rule would choose."""
+    """Plot simulated goodput, and the fastest scheme within the target BER.
+
+    The rings apply the thresholds to the exact SNR. They are not a run of the
+    controller, which also has hysteresis and a delay.
+    """
     t = _theme(theme)
     fig = go.Figure()
     chosen = None
     limits = thresholds(target_ber)
     for curve in curves:
-        rate = curve.scheme.bits_per_symbol * symbol_rate_hz * (1 - curve.ber) / 1e6
+        rate = curve.goodput_bps(symbol_rate_hz) / 1e6
         if chosen is None:
             chosen = np.full(rate.size, np.nan)
         chosen = np.where(curve.esn0_db >= limits[curve.scheme], rate, chosen)
@@ -378,13 +382,13 @@ def throughput_fig(
         fig.add_trace(
             go.Scatter(
                 x=curves[0].esn0_db, y=chosen, mode="markers",
-                name=f"Adaptive choice (BER ≤ {target_ber:.0e})",
+                name=f"Fastest with BER ≤ {target_ber:.0e}",
                 marker={"symbol": "circle-open", "size": 17, "color": t["ink"],
                         "line": {"width": 2}},
             )
         )  # fmt: skip
     fig.update_xaxes(title_text="Es/N0 (dB)")
-    fig.update_yaxes(title_text="Throughput (Mbit/s)", rangemode="tozero")
+    fig.update_yaxes(title_text="Goodput (Mbit/s)", rangemode="tozero")
     return _style(fig, t, 420, hovermode="x unified")
 
 
@@ -445,11 +449,19 @@ def adaptive_fig(trace: AdaptiveTrace, theme: str = "dark") -> go.Figure:
 
 
 def comparison_fig(
-    names: list[str], goodput_mbps: list[float], ber: list[float],
+    names: list[str], goodput_mbps: list[float], errors: list[int], bits: list[int],
     target_ber: float, theme: str = "dark",
 ) -> go.Figure:  # fmt: skip
-    """Compare goodput and BER of the adaptive run with fixed schemes."""
+    """Compare goodput and BER of the adaptive run with fixed schemes.
+
+    A run without errors is drawn as an open triangle at its 95% upper bound.
+    """
     t = _theme(theme)
+    ber = [
+        e / n if e else wilson_interval(0, n)[1]
+        for e, n in zip(errors, bits, strict=True)
+    ]
+    labels = [f"{'' if e else '< '}{b:.1e}" for e, b in zip(errors, ber, strict=True)]
     schemes = {str(s): _colour(s, t) for s in Modulation}
     colours = [schemes.get(str(n), t["ink"]) for n in names]
     # Just under the target line, a label above the dot would sit on the line.
@@ -467,15 +479,17 @@ def comparison_fig(
                textfont_color=t["ink"], cliponaxis=False), 1, 1,
     )  # fmt: skip
     fig.add_trace(
-        go.Scatter(x=names, y=ber, mode="markers+text", text=[f"{v:.1e}" for v in ber],
+        go.Scatter(x=names, y=ber, mode="markers+text", text=labels,
                    textposition=sides, textfont_color=t["ink"],
-                   marker={"color": colours, "size": 14}), 1, 2,
+                   marker={"color": colours, "size": 14, "symbol": [
+                       "circle" if e else "triangle-down-open" for e in errors]}),
+        1, 2,
     )  # fmt: skip
     _reference_line(
         fig, t, target_ber, f"Target {target_ber:.0e}", log=True, row=1, col=2
     )
     top = max([*ber, target_ber])
-    low = min([b for b in ber if b > 0] + [target_ber])
+    low = min([*ber, target_ber])
     fig.update_yaxes(
         type="log", range=[np.log10(low) - 0.5, np.log10(top) + 0.5],
         exponentformat="power", dtick=1, row=1, col=2,

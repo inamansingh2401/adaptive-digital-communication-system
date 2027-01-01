@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.signal import upfirdn
 
 from adcs.validation import ConfigError, check_float, check_int, check_samples
+
+MAX_SPAN = 128  # symbols
+MAX_ISI_DB = -50.0
 
 
 def rrc_taps(rolloff: float, sps: int, span: int) -> NDArray[np.float64]:
@@ -46,6 +51,32 @@ def rrc_taps(rolloff: float, sps: int, span: int) -> NDArray[np.float64]:
         (1 + 2 / np.pi) * np.sin(angle) + (1 - 2 / np.pi) * np.cos(angle)
     )
     return taps / np.sqrt(np.sum(taps**2))
+
+
+def isi_db(taps: ArrayLike, sps: int) -> float:
+    """Return the power of intersymbol interference after the matched filter.
+
+    Relative to the wanted sample, in dB. An endless RRC pulse would have none;
+    cutting it to a finite length leaves some.
+    """
+    taps = check_samples(taps, "taps")
+    at_symbols = np.convolve(taps, taps[::-1])[(taps.size - 1) % sps :: sps]
+    peak = np.max(np.abs(at_symbols)) ** 2
+    return float(10 * np.log10((np.sum(np.abs(at_symbols) ** 2) - peak) / peak))
+
+
+@lru_cache(maxsize=256)
+def shortest_span(rolloff: float) -> int:
+    """Return the shortest filter length, in symbols, with ISI below -50 dB.
+
+    A small roll-off gives a pulse that dies out slowly, so it needs a longer
+    filter. At -50 dB the interference is far below the noise wherever the
+    simulator produces bit errors.
+    """
+    for span in range(16, MAX_SPAN + 1, 2):
+        if isi_db(rrc_taps(rolloff, 4, span), 4) < MAX_ISI_DB:
+            return span
+    raise ConfigError(f"no filter up to {MAX_SPAN} symbols suits roll-off {rolloff}")
 
 
 def shape(symbols: ArrayLike, taps: ArrayLike, sps: int) -> NDArray:

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from adcs.modulation import modulate
-from adcs.pulse_shaping import rrc_taps, shape, to_passband
+from adcs.pulse_shaping import isi_db, rrc_taps, shape, shortest_span, to_passband
 from adcs.rng import random_bits, stream
 from adcs.validation import ConfigError
 
@@ -43,6 +43,17 @@ def test_default_length_keeps_intersymbol_interference_below_55_db():
     interference = np.sum(at_symbols**2) - at_symbols.max() ** 2
     assert at_symbols.max() == pytest.approx(1)
     assert 10 * np.log10(interference) < -55
+
+
+@pytest.mark.parametrize("rolloff", np.round(np.arange(0.05, 1.01, 0.05), 2))
+@pytest.mark.parametrize("sps", [4, 8, 16])
+def test_automatic_length_keeps_interference_low_at_every_roll_off(rolloff, sps):
+    taps = rrc_taps(rolloff, sps, shortest_span(float(rolloff)))
+    assert isi_db(taps, sps) < -49.5
+
+
+def test_automatic_length_is_16_at_the_default_roll_off():
+    assert shortest_span(0.25) == 16
 
 
 def test_length_and_position_of_a_single_symbol():

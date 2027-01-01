@@ -1,7 +1,7 @@
 """The adaptive controller at work."""
 
 import streamlit as st
-from runner import adaptive, error_rate, lead_metric, plot, rate
+from runner import adaptive, error_rate, lead_metric, percent, plot, rate
 
 from adcs.adaptive import thresholds
 from adcs.config import AdaptiveConfig, Estimator, Profile
@@ -17,8 +17,10 @@ def adaptive_form(key: str, link, lowest: int = 2) -> AdaptiveConfig:
     with st.form(key):
         cols = st.columns(4, vertical_alignment="bottom")
         profile = cols[0].selectbox(
-            "Average SNR over time", [str(p) for p in Profile], index=4 if fading else 0
-        )
+            "Average SNR over time", [str(p) for p in Profile],
+            index=4 if fading else 0,
+            format_func=lambda p: p + " (mid-range)" * (p == "Constant"),
+        )  # fmt: skip
         low, high = cols[1].slider(
             "SNR range (dB)", -5, 35, (15, 25) if fading else (lowest, 24)
         )
@@ -29,7 +31,7 @@ def adaptive_form(key: str, link, lowest: int = 2) -> AdaptiveConfig:
         estimator = cols[1].selectbox("Channel knowledge", [str(e) for e in Estimator])
         doppler = cols[2].slider(
             "Doppler × block time", 0.0, 0.2, 0.02, 0.005, disabled=not fading,
-            help="Only used by the Rayleigh channel.",
+            help="How far the fade moves during one block. Rayleigh channel only.",
         )  # fmt: skip
         cols[3].form_submit_button("Run simulation", type="primary", width="stretch")
     return AdaptiveConfig(
@@ -49,14 +51,18 @@ def render(link):
     trace = adaptive(config)
     summary = summarise(trace)
     cols = st.columns(5)
-    errors, bits = int(trace.n_errors.sum()), int(trace.n_bits.sum())
-    lead_metric(cols[0], "Average BER", error_rate(errors, bits))
-    cols[1].metric("Throughput", rate(summary.throughput_bps), border=True)
+    lead_metric(cols[0], "Average BER", error_rate(summary.n_errors, summary.n_bits))
+    cols[1].metric(
+        "Goodput", rate(summary.goodput_bps), border=True,
+        help=f"Throughput counting only {config.packet_bits}-bit packets that arrive "
+        "intact.",
+    )  # fmt: skip
     cols[2].metric("Bits per symbol", f"{summary.bits_per_symbol:.2f}", border=True)
     cols[3].metric(
-        "Blocks within target", f"{100 * summary.target_met_fraction:.0f}%",
+        "Blocks within target", percent(summary.target_met_fraction),
         border=True,
-        help="Blocks whose theoretical BER at their true SNR is within the target.",
+        help="Blocks whose theoretical BER at their true SNR is within the target. "
+        "Channel estimation errors are not included.",
     )  # fmt: skip
     cols[4].metric("Scheme changes", summary.n_switches, border=True)
     plot(adaptive_fig(trace), "adaptive-main")

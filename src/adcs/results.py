@@ -47,6 +47,11 @@ class BerCurve:
     n_errors: NDArray[np.int64]
     theory_ber: NDArray[np.float64]
     theory_ser: NDArray[np.float64]
+    packet_success: NDArray[np.float64]
+
+    def goodput_bps(self, symbol_rate_hz: float) -> NDArray[np.float64]:
+        """Bit rate carried by packets that arrived without an error."""
+        return self.scheme.bits_per_symbol * symbol_rate_hz * self.packet_success
 
 
 @dataclass(frozen=True, eq=False)
@@ -54,8 +59,9 @@ class AdaptiveTrace:
     """Block-by-block history of an adaptive or fixed-scheme run.
 
     ``expected_ber`` is the theoretical BER of the chosen scheme at the block's
-    true SNR, and ``target_met`` says whether that is within the target. Unlike
-    the measured BER of one block, they do not depend on how few bits it has.
+    true SNR, for a receiver that knows the gain. ``target_met`` says whether that
+    is within the target. Unlike the measured BER of one block, they do not depend
+    on how few bits it has.
     """
 
     config: AdaptiveConfig
@@ -75,7 +81,8 @@ class TraceSummary:
     """Totals over one run."""
 
     ber: float
-    throughput_bps: float
+    n_errors: int
+    n_bits: int
     goodput_bps: float
     spectral_efficiency: float
     bits_per_symbol: float

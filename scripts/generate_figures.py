@@ -4,7 +4,11 @@ Run from the repository root: python scripts/generate_figures.py
 Needs the dev extras, and Chrome or Chromium for the image export.
 """
 
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
+
+import numpy as np
 
 from adcs import simulation as sim
 from adcs import visualization as viz
@@ -25,7 +29,13 @@ def main() -> None:
     fading = list(sim.compare("Rayleigh", range(0, 36, 3), STOP).values())
     save(viz.ber_fig(awgn, target_ber=1e-3), "ber_awgn")
     save(viz.ber_fig(fading, target_ber=1e-3), "ber_rayleigh")
-    save(viz.throughput_fig(awgn, 1e6, 1e-3), "throughput")
+    save(viz.goodput_fig(awgn, 1e6, 1e-3), "goodput")
+    inside = [
+        low <= exact <= high
+        for c in awgn + fading
+        for low, exact, high in zip(c.ci_low, c.theory_ber, c.ci_high, strict=True)
+    ]
+    print(f"theory inside the 95% interval: {sum(inside)} of {len(inside)} points")
     for channel, curves in (("AWGN", awgn), ("Rayleigh", fading)):
         for c in curves:
             used = c.n_errors >= 400
@@ -40,14 +50,6 @@ def main() -> None:
 
     runs = {
         "ramp": AdaptiveConfig(low_db=8, high_db=24, n_blocks=400),
-        "rayleigh": AdaptiveConfig(
-            channel="Rayleigh", profile="Constant", low_db=20, high_db=20,
-            n_blocks=3000,
-        ),
-        "rayleigh, pilots": AdaptiveConfig(
-            channel="Rayleigh", profile="Constant", low_db=20, high_db=20,
-            n_blocks=3000, estimator="Pilot symbols",
-        ),
     }  # fmt: skip
     for name, config in runs.items():
         traces = {"Adaptive": sim.run_adaptive(config)}
@@ -56,9 +58,8 @@ def main() -> None:
         print(f"\n{name}")
         for k, s in totals.items():
             print(
-                f"{k:9s} BER {s.ber:.2e}  throughput {s.throughput_bps / 1e6:.2f}  "
-                f"goodput {s.goodput_bps / 1e6:.2f} Mbit/s  "
-                f"within target {100 * s.target_met_fraction:.0f}%  "
+                f"{k:9s} BER {s.ber:.2e}  goodput {s.goodput_bps / 1e6:.2f} Mbit/s  "
+                f"within target {100 * s.target_met_fraction:.1f}%  "
                 f"switches {s.n_switches}"
             )
         if name == "ramp":
@@ -66,9 +67,42 @@ def main() -> None:
             save(
                 viz.comparison_fig(
                     list(totals), [s.goodput_bps / 1e6 for s in totals.values()],
-                    [s.ber for s in totals.values()], config.target_ber,
+                    [s.n_errors for s in totals.values()],
+                    [s.n_bits for s in totals.values()], config.target_ber,
                 ), "comparison",
             )  # fmt: skip
+
+    many_seeds()
+
+
+def _one_seed(estimator: str, seed: int) -> dict:
+    config = AdaptiveConfig(
+        channel="Rayleigh", profile="Constant", low_db=20, high_db=20,
+        n_blocks=3000, estimator=estimator, seed=seed,
+    )  # fmt: skip
+    runs = {"Adaptive": sim.summarise(sim.run_adaptive(config))}
+    return runs | {str(s): sim.summarise(sim.run_fixed(config, s)) for s in Modulation}
+
+
+def many_seeds(seeds: int = 20) -> None:
+    """Rayleigh fading varies a lot from run to run, so report the spread."""
+    for estimator in ("Perfect", "Pilot symbols"):
+        print(f"\nRayleigh, 20 dB average, {estimator}, {seeds} seeds x 3000 blocks")
+        with ProcessPoolExecutor() as pool:
+            runs = list(pool.map(partial(_one_seed, estimator), range(seeds)))
+        reference = np.array([r["16-QAM"].goodput_bps for r in runs])
+        for name in runs[0]:
+            ber = np.array([r[name].ber for r in runs])
+            goodput = np.array([r[name].goodput_bps for r in runs])
+            gain = 100 * (goodput / reference - 1)
+            met = np.mean([r[name].target_met_fraction for r in runs])
+            print(
+                f"{name:9s} BER {ber.mean():.2e} ({ber.min():.1e} to {ber.max():.1e}), "
+                f"target met in {np.sum(ber <= 1e-3)} runs  "
+                f"goodput {goodput.mean() / 1e6:.2f} Mbit/s  "
+                f"against 16-QAM {gain.mean():+.1f}% ({gain.min():+.1f} to "
+                f"{gain.max():+.1f})  blocks within target {100 * met:.1f}%"
+            )
 
 
 if __name__ == "__main__":

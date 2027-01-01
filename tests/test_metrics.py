@@ -30,11 +30,17 @@ def test_wilson_interval_covers_the_truth_about_95_percent_of_the_time():
 
 
 def test_rates_and_conversions():
-    assert metrics.throughput_bps(500, 0.5) == 1000
     assert metrics.goodput_bps(3, 128, 1) == 384
     assert metrics.spectral_efficiency(4e6, 1e6, 0.25) == pytest.approx(3.2)
     assert metrics.esn0_to_ebn0_db(10, 4) == pytest.approx(3.979, abs=1e-3)
     assert metrics.db_to_linear(20) == pytest.approx(100)
+
+
+def test_packets_ok_ignores_leftover_bits():
+    assert metrics.packets_ok(TX, RX, 2) == (2, 4)
+    assert metrics.packets_ok(TX, RX, 3) == (0, 2)
+    with pytest.raises(ConfigError):
+        metrics.packets_ok(TX, RX, 9)
 
 
 def test_evm_is_relative_to_the_reference():
@@ -48,7 +54,7 @@ def test_invalid_inputs_are_rejected():
         lambda: metrics.symbol_errors([0, 1, 1], [0, 1, 1], 2),
         lambda: metrics.wilson_interval(5, 0),
         lambda: metrics.wilson_interval(5, 4),
-        lambda: metrics.throughput_bps(5, 0),
+        lambda: metrics.goodput_bps(5, 128, 0),
     ):
         with pytest.raises(ConfigError):
             call()
