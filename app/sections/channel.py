@@ -5,7 +5,7 @@ import streamlit as st
 from runner import plot, waveform
 from scipy.special import j0
 
-from adcs.channel import correlated_block_gains
+from adcs.channel import GRID, jakes_gains
 from adcs.rng import stream
 from adcs.visualization import fading_fig, psd_fig, waveform_fig
 
@@ -36,13 +36,20 @@ def render(link):
 
     st.subheader("Received spectrum")
     plot(psd_fig(result, received=True), "ch-psd")
-    st.caption("White noise fills every frequency equally, which sets the flat floor.")
+    st.caption(
+        "White noise fills every frequency equally, which sets the flat floor."
+        + (
+            " The channel gain is divided out, so a deep fade shows as a higher floor."
+            if link.channel == "Rayleigh"
+            else ""
+        )
+    )
 
     if link.channel == "Rayleigh":
         st.subheader("How fading moves over time")
         doppler = st.slider("Doppler × block time", 0.0, 0.2, 0.02, 0.005)
-        rho = max(0.0, float(j0(2 * np.pi * doppler)))
-        gains = correlated_block_gains(300, rho, stream(link.seed, "fading"))
+        rho = float(j0(2 * np.pi * doppler))
+        gains = jakes_gains(300, doppler, stream(link.seed, "fading"))[:, GRID // 2]
         plot(fading_fig(20 * np.log10(np.abs(gains))), "ch-fading")
         st.caption(
             f"Correlation between neighbouring blocks: {rho:.3f}. Faster movement "

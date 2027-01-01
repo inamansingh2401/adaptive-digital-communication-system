@@ -10,6 +10,7 @@ import streamlit as st
 
 from adcs import simulation
 from adcs.config import AdaptiveConfig, LinkConfig, Modulation, StopRule
+from adcs.metrics import wilson_interval
 
 
 @st.cache_data(max_entries=20, show_spinner=False)
@@ -83,8 +84,15 @@ def rate(bits_per_second: float) -> str:
 
 
 def error_rate(errors: int, total: int) -> str:
-    """Format an error rate. Zero errors is a bound, not a rate of zero."""
-    return sci(errors / total) if errors else f"< {sci(3 / total, 0)}"
+    """Format an error rate. Zero errors gives the 95% upper bound, not zero."""
+    if errors:
+        return sci(errors / total)
+    return f"< {sci(wilson_interval(0, total)[1])}"
+
+
+def percent(fraction: float) -> str:
+    """Format a share with one decimal, so that 99.5% does not become 100%."""
+    return f"{100 * fraction:.1f}%"
 
 
 def sci(value: float, digits: int = 1) -> str:

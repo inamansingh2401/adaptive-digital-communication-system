@@ -60,7 +60,7 @@ def link_settings() -> LinkConfig:
             help="Energy per symbol over noise density, after the matched filter.",
         )  # fmt: skip
         with st.expander("Signal settings"):
-            n_symbols = st.number_input("Symbols", 100, 20_000, 2000, 500, key="n")
+            n_symbols = st.number_input("Symbols", 128, 20_000, 2000, 500, key="n")
             rate_msym = st.number_input(
                 "Symbol rate (Msym/s)", 0.01, 1000.0, 1.0, key="rate"
             )

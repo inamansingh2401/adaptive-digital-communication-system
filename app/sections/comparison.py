@@ -2,12 +2,12 @@
 
 import pandas as pd
 import streamlit as st
-from runner import adaptive, compare, fixed, plot
+from runner import adaptive, compare, error_rate, fixed, percent, plot
 
-from adcs.config import Modulation
+from adcs.config import PACKET_BITS, Modulation
 from adcs.metrics import spectral_efficiency
 from adcs.simulation import summarise
-from adcs.visualization import ber_fig, comparison_fig, throughput_fig
+from adcs.visualization import ber_fig, comparison_fig, goodput_fig
 from sections.adaptive_demo import adaptive_form
 from sections.ber_snr import sweep_form
 
@@ -28,20 +28,24 @@ def _against_snr(link):
     grid, stop = sweep_form("comparison-form", link.channel)
     curves = list(compare(link.channel, grid, stop, link.seed).values())
     plot(ber_fig(curves, target_ber=1e-3), "comparison-ber")
-    plot(throughput_fig(curves, link.symbol_rate_hz, 1e-3), "comparison-rate")
+    plot(goodput_fig(curves, link.symbol_rate_hz, 1e-3), "comparison-rate")
+    st.caption(
+        f"Goodput is the throughput a user receives: only {PACKET_BITS}-bit packets "
+        "without any error count. It reaches zero when every packet is damaged."
+    )
     db = st.select_slider("Compare at Es/N0 (dB)", grid, value=grid[len(grid) // 2])
     i = grid.index(db)
     rows = []
     for c in curves:
-        rate = c.scheme.bits_per_symbol * link.symbol_rate_hz * (1 - c.ber[i])
+        rate = c.goodput_bps(link.symbol_rate_hz)[i]
         efficiency = spectral_efficiency(rate, link.symbol_rate_hz, link.rolloff)
         rows.append(
             {
                 "Scheme": str(c.scheme),
-                "BER": f"{c.ber[i]:.2e}" if c.n_errors[i] else f"< {c.ci_high[i]:.0e}",
+                "BER": error_rate(c.n_errors[i], c.n_bits[i]),
                 "BER theory": f"{c.theory_ber[i]:.2e}",
                 "SER": f"{c.ser[i]:.2e}" if c.n_errors[i] else "no errors",
-                "Throughput (Mbit/s)": f"{rate / 1e6:.3f}",
+                "Goodput (Mbit/s)": f"{rate / 1e6:.3f}",
                 "Spectral efficiency (bit/s/Hz)": f"{efficiency:.3f}",
             }
         )
@@ -56,29 +60,26 @@ def _against_fixed(link):
     plot(
         comparison_fig(
             list(totals), [t.goodput_bps / 1e6 for t in totals.values()],
-            [t.ber for t in totals.values()], config.target_ber,
+            [t.n_errors for t in totals.values()],
+            [t.n_bits for t in totals.values()], config.target_ber,
         ), "comparison-system",
     )  # fmt: skip
     st.dataframe(
         pd.DataFrame(
             {
                 "System": list(totals),
-                "BER": [f"{t.ber:.2e}" for t in totals.values()],
-                "Throughput (Mbit/s)": [
-                    f"{t.throughput_bps / 1e6:.2f}" for t in totals.values()
-                ],
+                "BER": [error_rate(t.n_errors, t.n_bits) for t in totals.values()],
                 "Goodput (Mbit/s)": [
                     f"{t.goodput_bps / 1e6:.2f}" for t in totals.values()
                 ],
                 "Blocks within target": [
-                    f"{100 * t.target_met_fraction:.0f}%" for t in totals.values()
+                    percent(t.target_met_fraction) for t in totals.values()
                 ],
             }
         ),
         hide_index=True,
     )
     st.caption(
-        f"Throughput counts correct bits. Goodput counts only {config.packet_bits}-bit "
-        "packets that arrive without any error, which is what a user receives when "
-        "there is no error correction."
+        f"Goodput counts only {config.packet_bits}-bit packets that arrive without any "
+        "error, which is what a user receives when there is no error correction."
     )

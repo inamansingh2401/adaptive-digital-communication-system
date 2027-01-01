@@ -46,9 +46,9 @@ print(summarise(run_adaptive(AdaptiveConfig(low_db=8, high_db=24))))
 |---|---|
 | Modulation | BPSK, QPSK, 16-QAM, Gray coded, equal average power |
 | Pulse shaping | Root raised cosine with a matched filter at the receiver |
-| Channel | AWGN and flat Rayleigh fading, adjustable SNR |
+| Channel | AWGN and flat Rayleigh fading that moves within each block, adjustable SNR |
 | Receiver | Matched filter, one-tap equaliser, nearest-point decisions, optional pilot-based channel estimation |
-| Metrics | BER, SER, throughput, goodput, spectral efficiency, EVM, confidence intervals |
+| Metrics | BER, SER, goodput (error-free throughput), spectral efficiency, EVM, confidence intervals |
 | Plots | Waveforms, constellation, eye diagram, power spectrum, BER against SNR |
 | Adaptation | Thresholds computed from a target BER, with hysteresis and BER feedback |
 
@@ -58,7 +58,7 @@ print(summarise(run_adaptive(AdaptiveConfig(low_db=8, high_db=24))))
 
 ![BER in AWGN](docs/images/ber_awgn.png)
 
-Lines are exact formulas and dots are simulated. I checked 222 simulated points over four seeds, both channels and all three schemes. The theoretical value fell inside the 95% confidence interval for 213 of them, or 96%.
+Lines are exact formulas and dots are simulated. Across both channels and all three schemes, the theoretical value fell inside the 95% confidence interval for 91 of 93 points.
 
 Rayleigh fading is far harsher. At a BER of 10⁻³, BPSK needs 24.0 dB on average instead of 6.8 dB.
 
@@ -72,23 +72,25 @@ SNR rises from 8 to 24 dB and falls again over 400 blocks. The target BER is 10�
 
 | System | Average BER | Goodput (Mbit/s) | Blocks within target |
 |---|---|---|---|
-| **Adaptive** | 7.7 × 10⁻⁵ | **2.70** | 100% |
-| BPSK | 1.5 × 10⁻⁵ | 1.00 | 100% |
-| QPSK | 4.0 × 10⁻⁴ | 1.91 | 88% |
-| 16-QAM | 1.8 × 10⁻² | 2.30 | 46% |
+| **Adaptive** | 7.7 × 10⁻⁵ | **2.70** | 99.5% |
+| BPSK | 1.5 × 10⁻⁵ | 1.00 | 100.0% |
+| QPSK | 4.0 × 10⁻⁴ | 1.91 | 88.5% |
+| 16-QAM | 1.8 × 10⁻² | 2.30 | 46.5% |
 
-Goodput counts only 128-bit packets that arrive without an error. Fixed 16-QAM has more raw throughput (3.93 Mbit/s against 2.72), but it misses the BER target.
+Goodput counts only 128-bit packets that arrive without an error. Two of the 400 adaptive blocks missed the target slightly, because the controller reacts one block late.
 
-In Rayleigh fading at 20 dB average SNR, over 3,000 blocks:
+Rayleigh fading varies a lot from run to run, so these are averages over 20 seeds of 3,000 blocks each, at 20 dB average SNR:
 
-| System | Average BER | Goodput (Mbit/s) | Blocks within target |
-|---|---|---|---|
-| **Adaptive** | 9.5 × 10⁻⁴ | **2.81** | 93% |
-| BPSK | 2.4 × 10⁻³ | 0.96 | 95% |
-| QPSK | 5.2 × 10⁻³ | 1.85 | 89% |
-| 16-QAM | 2.2 × 10⁻² | 2.66 | 55% |
+| System | Average BER (range) | Runs within target | Goodput (Mbit/s) | Blocks within target |
+|---|---|---|---|---|
+| **Adaptive** | 8.9 × 10⁻⁴ (3.6 × 10⁻⁴ to 1.4 × 10⁻³) | 12 of 20 | **3.05** | 92.0% |
+| BPSK | 2.2 × 10⁻³ (7.7 × 10⁻⁴ to 3.7 × 10⁻³) | 1 of 20 | 0.97 | 95.4% |
+| QPSK | 4.5 × 10⁻³ (2.1 × 10⁻³ to 6.6 × 10⁻³) | 0 of 20 | 1.88 | 91.3% |
+| 16-QAM | 1.7 × 10⁻² (1.2 × 10⁻² to 2.5 × 10⁻²) | 0 of 20 | 2.97 | 64.6% |
 
-Here no fixed scheme meets the target on average. With 32 pilot symbols per block instead of perfect channel knowledge, adaptive goodput falls to 2.70 Mbit/s and its BER rises to 1.04 × 10⁻³, just over the target.
+Only the adaptive system meets the target on average. It beat 16-QAM on goodput in every run, but only by 2.9% on average (1.2% to 7.7%). The misses come from deep fades, where even BPSK fails.
+
+With 32 pilot symbols per block instead of perfect channel knowledge, adaptive goodput averages 2.91 Mbit/s, its BER is 9.5 × 10⁻⁴, and 11 of 20 runs meet the target.
 
 Run `python scripts/generate_figures.py` to reproduce these graphs and tables.
 
@@ -108,9 +110,11 @@ The 1 dB gap is hysteresis. It prevents rapid switching when the SNR hovers near
 
 - **No error-correcting code.** Real systems code their data, which moves every threshold and narrows the gap to 16-QAM.
 - **Perfect synchronisation.** Timing, carrier frequency and phase are assumed known.
+- **Small gain over 16-QAM in Rayleigh fading.** At 20 dB the main benefit is a BER about 20 times lower, not speed.
 - **Flat fading only.** There is no multipath echo between symbols, so no frequency-selective channel or OFDM.
 - **Feedback is free and error-free,** with a delay of one block.
 - **The BER feedback compares against the sent bits.** A real receiver would infer errors from known symbols or a checksum.
+- **Hysteresis can hold a slower scheme.** Within 1 dB above a threshold, the system may stay on the slower one.
 - **The feedback settings** (20-block window, 1 dB step) are design choices. They were not optimised.
 
 ## Documentation

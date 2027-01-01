@@ -69,14 +69,22 @@ def wilson_interval(errors: float, n: float, z: float = 1.959964) -> tuple:
     return float(low), float(high)
 
 
-def throughput_bps(correct_bits: float, airtime_s: float) -> float:
-    """Correct data bits per second of airtime, pilots included in the time."""
-    return correct_bits / check_float(airtime_s, "airtime (s)", 1e-15, 1e15)
+def packets_ok(tx: ArrayLike, rx: ArrayLike, packet_bits: int) -> tuple[int, int]:
+    """Return (error-free packets, whole packets). Leftover bits are ignored."""
+    wrong = _errors(tx, rx)
+    size = check_int(packet_bits, "packet length (bits)", 1, wrong.size)
+    packets = wrong[: wrong.size // size * size].reshape(-1, size)
+    return int(np.sum(~packets.any(axis=1))), len(packets)
 
 
-def goodput_bps(packets_ok: int, packet_bits: int, airtime_s: float) -> float:
-    """Bits in error-free packets per second of airtime."""
-    return throughput_bps(packets_ok * packet_bits, airtime_s)
+def goodput_bps(n_ok: int, packet_bits: int, airtime_s: float) -> float:
+    """Bits in error-free packets per second of airtime, pilots included.
+
+    This is the throughput a user receives without error correction. Counting
+    every correct bit instead would credit a receiver that only guesses with
+    half the bit rate, which can exceed the channel capacity.
+    """
+    return n_ok * packet_bits / check_float(airtime_s, "airtime (s)", 1e-15, 1e15)
 
 
 def spectral_efficiency(rate_bps: float, symbol_rate_hz: float, rolloff: float):

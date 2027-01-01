@@ -34,8 +34,8 @@ def stream(seed: int, name: str, *key: int) -> np.random.Generator:
 def snr_key(esn0_db: float) -> int:
     """Map an SNR to a non-negative stream key.
 
-    Keyed by value, not grid position, so a BER point keeps its result when
-    the grid around it changes.
+    Used by BER sweeps, where points must be independent. Keyed by value, not
+    grid position, so a point keeps its result when the grid around it changes.
     """
     return round(esn0_db * 1000) + 100_000
 

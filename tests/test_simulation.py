@@ -54,12 +54,13 @@ def _check_against_theory(curve):
         assert low < curve.theory_ser[i] < high
 
 
-@pytest.mark.parametrize("sps", [4, 8])
-def test_waveform_path_matches_theory(sps):
-    db = required_esn0_db("16-QAM", "AWGN", 1e-2)
+@pytest.mark.parametrize("sps, rolloff", [(4, 0.25), (8, 0.25), (8, 0.05), (8, 1.0)])
+def test_waveform_path_matches_theory(sps, rolloff):
+    db = required_esn0_db("16-QAM", "AWGN", 1e-3)
     errors = bits = 0
     for seed in range(5):
-        r = simulate_waveform(LinkConfig("16-QAM", "AWGN", db, 20_000, seed, sps=sps))
+        link = LinkConfig("16-QAM", "AWGN", db, 20_000, seed, sps=sps, rolloff=rolloff)
+        r = simulate_waveform(link)
         errors += bit_errors(r.tx_bits, r.rx_bits)[0]
         bits += r.tx_bits.size
     low, high = wilson_interval(errors, bits, Z_999)
@@ -117,7 +118,7 @@ def test_adaptive_beats_fixed_schemes_that_meet_the_target():
     assert adaptive.ber <= config.target_ber
     for summary in fixed.values():
         if summary.ber <= config.target_ber:
-            assert adaptive.throughput_bps > summary.throughput_bps
+            assert adaptive.goodput_bps > summary.goodput_bps
     assert fixed["16-QAM"].ber > config.target_ber
 
 
@@ -126,5 +127,48 @@ def test_pilots_cost_airtime_and_estimate_the_snr():
                             low_db=12, high_db=12, n_blocks=300)  # fmt: skip
     trace = run_adaptive(config)
     error = trace.esn0_est_db - trace.esn0_true_db
-    assert abs(error.mean()) < 0.3 and 0.5 < error.std() < 1.2
-    assert summarise(trace).throughput_bps == pytest.approx(2e6 * 1024 / 1056, rel=0.01)
+    assert abs(error.mean()) < 0.05 and error.std() < 0.25
+    assert summarise(trace).goodput_bps == pytest.approx(2e6 * 1024 / 1056, rel=0.02)
+
+
+def test_goodput_never_exceeds_the_channel_capacity():
+    grid = [-5, 0, 5, 10, 15]
+    for curve in compare("AWGN", grid, StopRule(100, 200_000)).values():
+        capacity = np.log2(1 + 10 ** (np.array(grid) / 10))
+        assert np.all(curve.goodput_bps(1.0) <= capacity)
+
+
+@pytest.mark.parametrize("path", [simulate_symbols, simulate_waveform])
+def test_raising_the_snr_keeps_the_fade_and_never_adds_errors(path):
+    runs = [path(LinkConfig("QPSK", "Rayleigh", db)) for db in np.arange(0, 21, 0.5)]
+    for r in runs:
+        np.testing.assert_array_equal(r.h, runs[0].h)
+    errors = [bit_errors(r.tx_bits, r.rx_bits)[0] for r in runs]
+    assert errors[0] > 0 and np.all(np.diff(errors) <= 0)
+
+
+@pytest.mark.parametrize("db", [7, 9.8, 10.8, 12, 16.54, 17, 17.5, 20])
+def test_pilot_estimates_do_not_cause_rapid_switching(db):
+    config = AdaptiveConfig(estimator="Pilot symbols", profile="Constant",
+                            low_db=db, high_db=db, n_blocks=500)  # fmt: skip
+    assert summarise(run_adaptive(config)).n_switches <= 5
+
+
+def test_wrong_decisions_do_not_hide_a_drop_in_snr():
+    # At 5 dB, 16-QAM decisions are often wrong and read about 5 dB too high.
+    settings = {"profile": "Steps", "low_db": 5, "high_db": 25, "n_blocks": 60}
+    exact = run_adaptive(AdaptiveConfig(**settings))
+    pilots = run_adaptive(AdaptiveConfig(estimator="Pilot symbols", **settings))
+    drops = np.flatnonzero(np.diff(exact.esn0_true_db) < -5) + 1
+    assert drops.size
+    for n in drops:  # one block of feedback delay, and one more to settle
+        assert pilots.scheme[n + 2] is exact.scheme[n + 2]
+
+
+def test_movement_within_a_block_hurts_a_single_gain_estimate():
+    def ber(**settings):
+        config = AdaptiveConfig(channel="Rayleigh", profile="Constant", low_db=30,
+                                high_db=30, n_blocks=300, **settings)  # fmt: skip
+        return summarise(run_fixed(config, "16-QAM")).ber
+
+    assert ber(doppler_norm=0.2, estimator="Pilot symbols") > 5 * ber(doppler_norm=0.2)

@@ -27,8 +27,8 @@ The pair gives zero intersymbol interference. The receiver half is also the matc
 **Why is there no samples-per-symbol factor in your noise variance?**
 The pulse has unit energy, so the matched filter output has noise variance N0·Σg² = N0. Adding the factor would shift the BER curve by 9 dB at 8 samples per symbol.
 
-**Why a filter length of 16 symbols?**
-Residual interference is about −58 dB, compared with −39 dB at 10 symbols, and that was enough to raise 16-QAM BER slightly.
+**How long is the pulse filter, and why?**
+As short as possible with intersymbol interference below −50 dB. That is 16 symbols at roll-off 0.25 and 42 at 0.05, because a small roll-off makes the pulse die out slowly.
 
 **What does an eye diagram show?**
 The opening at the sampling instant is the noise margin. The width of the opening shows tolerance to timing error.
@@ -70,16 +70,22 @@ All schemes use the same average power, the same noise samples and the same fade
 By inverting the exact BER formula at the target BER. Changing the target moves them automatically.
 
 **Why use the AWGN formula in a fading channel?**
-The gain is constant within a block and the measured SNR already includes it. Within that block the channel is AWGN.
+The gain barely moves within a block unless the Doppler is high, and the measured SNR already includes it. Within that block the channel is close to AWGN.
 
 **What does hysteresis cost?**
 Throughput. Between the threshold and 1 dB above it, the system may stay on a slower scheme that it did not need.
 
-**What happens if feedback arrives late?**
-The channel has moved on. With fast fading the chosen scheme may be wrong, so the BER rises. The simulation includes a one-block delay, and the Doppler setting controls how much it matters.
+**How accurate is the SNR estimate?**
+About 0.8 dB from 32 pilots alone, which made the system switch constantly near a threshold. Reusing the decided data as extra pilots brings it to about 0.15 dB. If that reads over 3 dB above the pilots, the decisions are unreliable and the pilots win.
 
-**16-QAM had higher throughput than your adaptive system. Why is adaptive better?**
-Throughput counts every correct bit, even when a packet also has errors. 16-QAM missed the BER target by a factor of about 18 in the ramp test, and its goodput was lower. With strong coding the gap would narrow.
+**What happens if feedback arrives late?**
+The channel has moved on. With fast fading the chosen scheme may be wrong, so the BER rises. The simulation includes a one-block delay, and the Doppler setting controls how much it matters. At high Doppler the gain also moves within a block, so one pilot estimate no longer fits all its symbols.
+
+**Why report goodput and not count every correct bit?**
+A receiver that guesses gets half its bits right. Counting those gives 16-QAM 2.85 Mbit/s at 0 dB, above the channel capacity of 1 Mbit/s. Goodput counts only packets that arrive intact.
+
+**How much better is adaptive than fixed 16-QAM?**
+In the AWGN ramp, 2.70 against 2.30 Mbit/s. In Rayleigh fading at 20 dB, only about 3% more goodput, but a BER about 20 times lower. I ran 20 seeds because single runs vary too much.
 
 **How do real systems do this?**
 LTE and 5G phones report a channel quality index, and the base station picks a modulation and code rate from a table, usually aiming for a 10% block error rate. An outer loop then corrects the choice from acknowledgements, much like the BER feedback here.

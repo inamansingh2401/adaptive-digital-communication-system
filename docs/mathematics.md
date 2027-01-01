@@ -36,7 +36,9 @@ $$g(0)=1-\beta+\frac{4\beta}{\pi}\qquad g\!\left(\pm\tfrac{1}{4\beta}\right)=\fr
 
 The taps are then scaled so that Σg² = 1.
 
-Two root raised cosine filters in a row, one at each end of the link, form a raised cosine. Its value is zero at every other symbol instant, so symbols do not interfere. Cutting the filter to 16 symbols leaves interference near −58 dB. At 10 symbols it is about −39 dB, which is enough to disturb 16-QAM slightly.
+Two root raised cosine filters in a row, one at each end of the link, form a raised cosine. Its value is zero at every other symbol instant, so symbols do not interfere. Cutting the filter to a finite length leaves some interference. At roll-off 0.25, 16 symbols leave about −58 dB and 10 symbols about −39 dB.
+
+A smaller roll-off makes the pulse die out more slowly. At roll-off 0.05, 16 symbols would leave −23 dB and raise the 16-QAM error rate several times. The program therefore uses the shortest filter, from 16 symbols up, that keeps interference below −50 dB: 16 symbols at roll-off 0.25 and 42 at 0.05.
 
 The occupied bandwidth is Rs(1 + β), where Rs is the symbol rate.
 
@@ -48,11 +50,11 @@ $$y=h\,s+n,\qquad n\sim\mathcal{CN}(0,N_0),\qquad N_0=\frac{1}{\gamma}$$
 
 **Rayleigh fading:** h is complex Gaussian with E|h|² = 1. It models many reflected paths and no direct path. The SNR of one symbol or block is |h|²γ̄, which is exponentially distributed around the average γ̄.
 
-**Fading over time.** Neighbouring blocks are correlated with the first-order model
+**Fading over time.** The gain is a sum of N = 64 equal waves with random arrival angles θ and phases φ (Clarke's model):
 
-$$h_{n+1}=\rho h_n+\sqrt{1-\rho^2}\,w_n,\qquad \rho=J_0(2\pi f_dT_b)$$
+$$h(t)=\frac{1}{\sqrt N}\sum_{i=1}^{N}e^{\,j(2\pi f_d t\cos\theta_i+\varphi_i)}\qquad E[h(t)h^*(t+\tau)]=J_0(2\pi f_d\tau)$$
 
-where f_d is the Doppler frequency, T_b the block duration and w_n a fresh complex Gaussian. This matches the Jakes model between neighbouring blocks only, not at longer spacing.
+where f_d is the Doppler frequency. The gain moves within a block as well as between blocks. The dashboard sets f_d·T_b, with T_b the block duration.
 
 **Oversampling.** The matched filter output contains the noise Σg·w, whose variance is N0·Σg² = N0. So the noise variance per waveform sample is N0 with no factor of L. The SNR seen on raw samples is lower than γ by 10log₁₀(L), or 9 dB at 8 samples per symbol.
 
@@ -72,7 +74,13 @@ The noise variance becomes N0/|h|². The points return to their places, but the 
 
 $$\hat h=\frac{\sum p^*r}{\sum|p|^2}\qquad \hat N_0=\frac{1}{P-1}\sum|r-\hat h p|^2$$
 
-The factor P−1 accounts for estimating h from the same data. On average |ĥ|² is too large by N0/P, which the code subtracts.
+The factor P−1 accounts for estimating h from the same data. Two biases in the SNR estimate are then removed. On average 1/N̂0 is too large by (P−1)/(P−2), and |ĥ|² is too large by N0/P.
+
+**SNR from decided data.** With 32 pilots, N̂0 is uncertain by about 18%, so the SNR estimate has a standard deviation near 0.8 dB. That is too noisy for a 1 dB hysteresis. After the decisions, the receiver applies the same formulas again with all 1,024 decided symbols as known symbols, which reduces the deviation to about 0.15 dB.
+
+This fails when many decisions are wrong, because each error lands near the wrong point and hides noise. 16-QAM at 5 dB reads about 9.8 dB. So if the data estimate is more than 3 dB above the pilot estimate, the pilot estimate is used. The 3 dB is a design choice.
+
+**Movement within a block.** With perfect knowledge, every symbol is divided by its own gain. With pilots, one gain serves the whole block, so a fast fade causes extra errors.
 
 ## 5. Error rates in AWGN (`theory.py`)
 
@@ -125,7 +133,7 @@ $$P_{b,i}(\gamma_i^*)=P^*$$
 
 The code solves this with a root finder. For P* = 10⁻³ the thresholds are 6.79, 9.80 and 16.54 dB.
 
-**Why AWGN formulas under fading?** The gain is constant within a block, and the SNR used already includes it. Within one block, the channel is simply AWGN at that SNR. If the controller knew only the average SNR, it would have to use the Rayleigh formulas, and the thresholds would be 23.97, 26.98 and 32.97 dB.
+**Why AWGN formulas under fading?** The gain barely moves within a block unless the Doppler is high, and the SNR used already includes it. Within one block, the channel is then AWGN at that SNR. If the controller knew only the average SNR, it would have to use the Rayleigh formulas, and the thresholds would be 23.97, 26.98 and 32.97 dB.
 
 **Hysteresis.** The controller steps down at γᵢ* and steps up at γᵢ* + 1 dB. Without the gap, estimation noise near a threshold would cause constant switching.
 
@@ -133,10 +141,11 @@ The code solves this with a root finder. For P* = 10⁻³ the thresholds are 6.7
 
 **Below the BPSK threshold** no scheme meets the target. The system stays on BPSK and reports that the target is missed.
 
-**Long-run check.** In Rayleigh fading at 20 dB average SNR with ideal switching, the block SNR is exponential. Each scheme is used with probability exp(−γᵢ*/γ̄) − exp(−γᵢ₊₁*/γ̄), which gives 3.18 bits per symbol. A test confirms this. The simulated controller reaches about 2.9, because of hysteresis and the one-block delay.
+**Long-run check.** In Rayleigh fading at 20 dB average SNR with ideal switching, the block SNR is exponential. 16-QAM is used with probability exp(−γ₁₆*/γ̄) and QPSK with exp(−γ_Q*/γ̄) − exp(−γ₁₆*/γ̄). BPSK takes the rest, 1 − exp(−γ_Q*/γ̄), because it is also the fallback below its own threshold. This gives 0.091 + 2 × 0.272 + 4 × 0.637 = 3.18 bits per symbol, and a test confirms it. The simulated controller averages about 3.12, because of hysteresis and the one-block delay.
 
 ## 9. Rates
 
-- Throughput: correct data bits divided by airtime, with pilots counted in the airtime.
-- Goodput: bits in error-free packets divided by the same airtime.
-- Spectral efficiency: throughput divided by Rs(1 + β). Without errors and with β = 0.25, it is 0.8, 1.6 and 3.2 bit/s/Hz.
+- Goodput: bits in error-free 128-bit packets divided by airtime, with pilots counted in the airtime. This is the throughput a user receives without error correction.
+- Spectral efficiency: goodput divided by Rs(1 + β). Without errors and with β = 0.25, it is 0.8, 1.6 and 3.2 bit/s/Hz.
+
+**Why not count every correct bit?** A receiver that only guesses gets half its bits right, so that count never falls below half the bit rate. For 16-QAM at 0 dB it gives 2.85 Mbit/s at 1 Msym/s, while the channel capacity, log₂(1 + γ) per symbol, is 1 Mbit/s. Counting whole packets avoids this, and a test checks that goodput stays below capacity.

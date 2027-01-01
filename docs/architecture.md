@@ -11,7 +11,7 @@ flowchart LR
     PS --> CH[channel<br/>fading and noise]
     CH --> RX[receiver<br/>matched filter,<br/>equaliser]
     RX --> DEM[demodulation<br/>symbols to bits]
-    DEM --> MET[metrics<br/>BER, SER, throughput]
+    DEM --> MET[metrics<br/>BER, SER, goodput]
     RNG -. sent bits .-> MET
     RX -- SNR estimate --> AD[adaptive<br/>controller]
     MET -- measured BER --> AD
@@ -49,6 +49,7 @@ Modules communicate only through function arguments and return values. The signa
 | `pulse_shaping.shape` | symbols, filter taps | complex waveform |
 | `channel.awgn` | signal, noise variance | noisy signal |
 | `channel.rayleigh_gains` | count, block length | complex gains |
+| `channel.jakes_gains` | blocks, Doppler | gain over time, within and between blocks |
 | `receiver.matched_filter_and_sample` | waveform, taps | one sample per symbol |
 | `receiver.equalise` | symbols, gains | corrected symbols |
 | `receiver.estimate_channel` | received pilots, pilots | gain and noise estimate |
@@ -77,6 +78,7 @@ One master seed drives everything. Each use of randomness has its own stream, id
 - The same settings always give the same result.
 - All schemes meet the same noise samples and fades, which makes the comparison fair.
 - A BER point does not change when the SNR grid around it changes.
+- On a single link, changing the SNR keeps the same fade and noise pattern, so a better SNR never looks worse.
 
 ## Errors
 

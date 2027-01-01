@@ -9,10 +9,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from adcs.pulse_shaping import MAX_SPAN, shortest_span
 from adcs.validation import ConfigError, check_float, check_int
 
 DEFAULT_SEED = 2027
 ESN0_MIN_DB, ESN0_MAX_DB = -10.0, 40.0
+ROLLOFF_MIN = 0.05
+PACKET_BITS = 128  # goodput counts packets of this size that arrive intact
 
 
 class Modulation(StrEnum):
@@ -91,6 +94,7 @@ class LinkConfig(_Checked):
 
     ``fading_block_symbols`` is how many symbols share one Rayleigh gain in
     the symbol path. The waveform path always uses one gain for the burst.
+    ``span`` is the pulse length in symbols. None picks one from the roll-off.
     """
 
     scheme: Modulation = Modulation.QPSK
@@ -101,7 +105,7 @@ class LinkConfig(_Checked):
     symbol_rate_hz: float = 1e6
     sps: int = 8
     rolloff: float = 0.25
-    span: int = 16
+    span: int | None = None
     fading_block_symbols: int = 1
 
     def __post_init__(self) -> None:
@@ -109,14 +113,18 @@ class LinkConfig(_Checked):
             scheme=as_enum(Modulation, self.scheme, "scheme"),
             channel=as_enum(ChannelType, self.channel, "channel"),
             esn0_db=check_esn0_db(self.esn0_db),
-            n_symbols=check_int(self.n_symbols, "symbols per run", 100, 1_000_000),
+            n_symbols=check_int(
+                self.n_symbols, "symbols per run", PACKET_BITS, 1_000_000
+            ),
             seed=check_seed(self.seed),
             symbol_rate_hz=check_float(
                 self.symbol_rate_hz, "symbol rate (Hz)", 1.0, 1e12
             ),
             sps=check_even(self.sps, "samples per symbol", 4, 16),
-            rolloff=check_float(self.rolloff, "roll-off", 0.01, 1.0),
-            span=check_even(self.span, "filter length (symbols)", 6, 32),
+            rolloff=check_float(self.rolloff, "roll-off", ROLLOFF_MIN, 1.0),
+            span=None
+            if self.span is None
+            else check_even(self.span, "filter length (symbols)", 6, MAX_SPAN),
             fading_block_symbols=check_int(
                 self.fading_block_symbols, "fading block (symbols)", 1, 1_000_000
             ),
@@ -125,6 +133,10 @@ class LinkConfig(_Checked):
     @property
     def sample_rate_hz(self) -> float:
         return self.symbol_rate_hz * self.sps
+
+    @property
+    def filter_span(self) -> int:
+        return shortest_span(self.rolloff) if self.span is None else self.span
 
 
 @dataclass(frozen=True)
@@ -144,7 +156,7 @@ class StopRule(_Checked):
             min_errors=check_int(self.min_errors, "minimum errors", 10, 1_000_000),
             max_bits=check_int(self.max_bits, "maximum bits", 1000, 10**9),
             chunk_symbols=check_int(
-                self.chunk_symbols, "symbols per chunk", 100, 1_000_000
+                self.chunk_symbols, "symbols per chunk", PACKET_BITS, 1_000_000
             ),
         )
 
@@ -153,8 +165,8 @@ class StopRule(_Checked):
 class AdaptiveConfig(_Checked):
     """An adaptive run over ``n_blocks`` blocks.
 
-    ``doppler_norm`` is Doppler frequency times block duration. It only
-    matters for the Rayleigh channel.
+    ``doppler_norm`` is Doppler frequency times block duration. It sets how far
+    a Rayleigh gain moves within a block and before the next one.
     """
 
     target_ber: float = 1e-3
@@ -168,7 +180,7 @@ class AdaptiveConfig(_Checked):
     doppler_norm: float = 0.02
     estimator: Estimator = Estimator.PERFECT
     n_pilots: int = 32
-    packet_bits: int = 128
+    packet_bits: int = PACKET_BITS
     symbol_rate_hz: float = 1e6
     rolloff: float = 0.25
     seed: int = DEFAULT_SEED
@@ -192,7 +204,7 @@ class AdaptiveConfig(_Checked):
             symbol_rate_hz=check_float(
                 self.symbol_rate_hz, "symbol rate (Hz)", 1.0, 1e12
             ),
-            rolloff=check_float(self.rolloff, "roll-off", 0.01, 1.0),
+            rolloff=check_float(self.rolloff, "roll-off", ROLLOFF_MIN, 1.0),
             seed=check_seed(self.seed),
         )
         if self.low_db > self.high_db:

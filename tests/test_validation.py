@@ -37,5 +37,5 @@ def test_bad_adaptive_settings_are_rejected(settings):
 
 
 def test_message_names_field_value_and_range():
-    with pytest.raises(ConfigError, match=r"roll-off .* 0.01 and 1.0, got 3.0"):
+    with pytest.raises(ConfigError, match=r"roll-off .* 0.05 and 1.0, got 3.0"):
         LinkConfig(rolloff=3)

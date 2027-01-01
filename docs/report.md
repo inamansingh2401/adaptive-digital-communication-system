@@ -2,7 +2,7 @@
 
 ## Summary
 
-This project simulates a digital radio link and adapts its modulation to the channel. The simulated error rates match exact theory in AWGN and Rayleigh fading. With SNR sweeping between 8 and 24 dB, the adaptive system delivered 2.70 Mbit/s of error-free packets at a symbol rate of 1 Msym/s, and every block was within the 10⁻³ BER target. The best fixed scheme that met the target on average, QPSK, delivered 1.91 Mbit/s.
+This project simulates a digital radio link and adapts its modulation to the channel. The simulated error rates match exact theory in AWGN and Rayleigh fading. With SNR sweeping between 8 and 24 dB, the adaptive system delivered 2.70 Mbit/s of error-free packets at a symbol rate of 1 Msym/s, and 398 of 400 blocks were within the 10⁻³ BER target. The best fixed scheme that met the target on average, QPSK, delivered 1.91 Mbit/s.
 
 ## Problem
 
@@ -23,15 +23,15 @@ A fixed modulation is a compromise. 16-QAM carries 4 bits per symbol but needs a
 
 | Check | Result |
 |---|---|
-| Theory inside the simulated 95% interval | 213 of 222 points (96%) |
+| Theory inside the simulated 95% interval | 91 of 93 points (98%) |
 | Noise and fading power against the set value | Within 1% over 10⁶ samples |
 | Fading amplitude distribution | Passes a Kolmogorov–Smirnov test for Rayleigh |
-| Waveform path against theory | Agrees at 4 and 8 samples per symbol |
+| Waveform path against theory | Agrees at 4 and 8 samples per symbol, and at roll-off 0.05, 0.25 and 1 |
 | Spectrum against theory | Area within 2% of signal power, over 99% of power in band |
 | Closed-form Rayleigh error rates | Match numerical integration to 1 part in 10⁶ |
 | Thresholds | Inverting and re-evaluating returns the target BER |
 
-These are automated tests, except the first row, which was a separate run.
+These are automated tests, except the first row, which `scripts/generate_figures.py` prints. Further tests compare the numbers and charts on the dashboard with separate calculations.
 
 ## Results
 
@@ -45,19 +45,19 @@ At a BER of 10⁻³ in AWGN, QPSK needs 3.0 dB more than BPSK, and 16-QAM needs 
 
 Fading adds about 17 dB to the SNR needed by BPSK and QPSK at that BER, because occasional deep fades cause most of the errors.
 
-### Throughput
+### Goodput
 
-![Throughput](images/throughput.png)
+![Goodput](images/goodput.png)
 
-Raw throughput always favours 16-QAM, even at low SNR where nearly a third of its bits are wrong. This shows why throughput alone is the wrong goal, and why the controller has a BER target.
+Each scheme delivers almost nothing until its SNR is high enough, then rises quickly to its full rate. The best choice therefore depends on the SNR. The rings mark the fastest scheme within the BER target. Near each threshold, the faster scheme can already deliver more packets while still missing the target, so the BER target costs some goodput there.
 
 ### Adaptive against fixed
 
 ![Adaptive against fixed](images/comparison.png)
 
-In Rayleigh fading at 20 dB average SNR, the adaptive system had an average BER of 9.5 × 10⁻⁴ and a goodput of 2.81 Mbit/s. No fixed scheme met the target. Fixed 16-QAM came close on goodput, at 2.66 Mbit/s, but its BER was 22 times higher.
+In Rayleigh fading at 20 dB average SNR, over 20 seeds, the adaptive system averaged a BER of 8.9 × 10⁻⁴ and a goodput of 3.05 Mbit/s. Single runs varied: 12 of 20 met the BER target. No fixed scheme met it on average. Fixed 16-QAM came close on goodput, at 2.97 Mbit/s, but its BER was about 20 times higher.
 
-With pilot-based channel estimation the adaptive BER rose to 1.04 × 10⁻³, slightly over target. Estimation errors cause some wrong scheme choices and also disturb the equaliser.
+With pilot-based channel estimation, the adaptive BER averaged 9.5 × 10⁻⁴ and goodput 2.91 Mbit/s. Pilots take 3% of the airtime, and estimation errors disturb the equaliser.
 
 ### Eye diagram and spectrum
 

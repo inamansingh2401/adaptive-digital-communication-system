@@ -1,8 +1,15 @@
 import numpy as np
 import pytest
+from scipy.special import j0
 from scipy.stats import kstest
 
-from adcs.channel import awgn, correlated_block_gains, rayleigh_gains, snr_profile
+from adcs.channel import (
+    awgn,
+    gain_within_block,
+    jakes_gains,
+    rayleigh_gains,
+    snr_profile,
+)
 from adcs.config import Profile
 from adcs.rng import stream
 from adcs.validation import ConfigError
@@ -39,12 +46,23 @@ def test_block_fading_is_constant_within_a_block():
     assert np.unique(h).size == 3
 
 
-def test_correlated_gains_have_unit_power_and_the_right_memory():
-    h = correlated_block_gains(300_000, 0.9, stream(1, "fading"))
-    assert np.mean(np.abs(h) ** 2) == pytest.approx(1, rel=0.03)
-    for lag in (1, 5):
-        measured = np.mean(h[lag:] * np.conj(h[:-lag])).real
-        assert measured == pytest.approx(0.9**lag, abs=0.03)
+def test_jakes_gains_have_unit_power_and_the_bessel_correlation():
+    runs = np.array([jakes_gains(8, 0.1, stream(k, "fading")) for k in range(4000)])
+    assert np.mean(np.abs(runs) ** 2) == pytest.approx(1, rel=0.05)
+    start = runs[:, 0, 0]
+    assert kstest(np.abs(start), "rayleigh", args=(0, np.sqrt(0.5))).pvalue > 0.001
+    for blocks in (1, 3, 7):  # the model holds at every spacing, not only the first
+        measured = np.mean(runs[:, blocks, 0] * np.conj(start)).real
+        assert measured == pytest.approx(j0(2 * np.pi * 0.1 * blocks), abs=0.06)
+
+
+def test_gain_is_continuous_between_blocks_and_constant_without_doppler():
+    track = jakes_gains(5, 0.2, stream(1, "fading"))
+    np.testing.assert_array_equal(track[:-1, -1], track[1:, 0])
+    inside = gain_within_block(track[0], 1024)
+    assert np.abs(np.diff(inside)).max() < 0.01 and np.abs(inside[-1] - inside[0]) > 0
+    still = jakes_gains(5, 0, stream(1, "fading"))
+    np.testing.assert_allclose(still, still[0, 0])
 
 
 @pytest.mark.parametrize("kind", Profile)
