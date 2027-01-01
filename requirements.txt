@@ -1,0 +1,2 @@
+# Installs the adcs package in editable mode with the dashboard extras.
+-e .[app]
