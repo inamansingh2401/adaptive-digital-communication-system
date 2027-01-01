@@ -122,6 +122,20 @@ h1 { letter-spacing: -0.02em; }
 }
 [class*="st-key-lead"] [data-testid="stMetricValue"] { color: var(--violet); }
 
+/* Four in a row where the numbers fit, otherwise two, otherwise one. */
+.st-key-kpis { container-type: inline-size; }
+.st-key-kpis [data-testid="stHorizontalBlock"] {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.st-key-kpis [data-testid="stColumn"] { width: auto; min-width: 0; }
+@container (max-width: 60rem) {
+  .st-key-kpis [data-testid="stHorizontalBlock"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 30rem) {
+  .st-key-kpis [data-testid="stHorizontalBlock"] { grid-template-columns: 1fr; }
+}
 [class*="st-key-kpi-"] [data-testid="stMetric"] {
   position: relative; overflow: hidden; padding: 1.1rem 0.5rem 1rem 5.2rem;
 }
