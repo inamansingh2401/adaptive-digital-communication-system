@@ -5,9 +5,17 @@ Run with: streamlit run app/main.py
 
 from __future__ import annotations
 
+import sys
 from functools import partial
+from pathlib import Path
 
 import streamlit as st
+
+# Find adcs even where only requirements.txt was installed, as on a web host.
+SRC = str(Path(__file__).resolve().parents[1] / "src")
+if SRC not in sys.path:  # Streamlit runs this file again on every click
+    sys.path.insert(0, SRC)
+
 from runner import apply_style
 from sections import (
     adaptive_demo,

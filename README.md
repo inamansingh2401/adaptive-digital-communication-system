@@ -19,6 +19,8 @@ pip install -r requirements.txt
 streamlit run app/main.py
 ```
 
+To put it online with [Streamlit Community Cloud](https://share.streamlit.io), choose this repository, the `main` branch and `app/main.py` as the main file. It needs no secrets or other settings.
+
 To run the tests:
 
 ```bash
