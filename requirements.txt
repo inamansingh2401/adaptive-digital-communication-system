@@ -1,8 +1,9 @@
-# What the dashboard needs. app/main.py finds the adcs package in src/ itself, so
-# this also works on hosts that only install this file. Keep in step with
-# pyproject.toml (tests/test_deploy.py checks it).
-numpy>=1.26
-scipy>=1.11
-plotly>=5.20
-streamlit>=1.56
-pandas>=2.1
+# Exact versions for running the dashboard, here and on a web host. They install on
+# Python 3.11 to 3.14, and the checks on GitHub use them. pyproject.toml holds the
+# oldest versions allowed (tests/test_deploy.py compares the two). app/main.py finds
+# the adcs package in src/ itself, so a host needs only this file.
+numpy==2.4.6
+scipy==1.17.1
+plotly==7.3.0
+streamlit==1.69.0
+pandas==3.1.2
