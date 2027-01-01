@@ -2,7 +2,7 @@
 
 import pandas as pd
 import streamlit as st
-from runner import TARGETS, compare, plot
+from runner import TARGETS, card, compare, plot
 
 from adcs.config import DEFAULT_SEED, ChannelType, Modulation, StopRule
 from adcs.validation import ConfigError
@@ -76,21 +76,22 @@ def _results(runs):
         ]
         for name in chosen
     }  # fmt: skip
-    st.subheader("Bit error rate")
-    plot(experiment_fig(curves), "studio-ber")
-    st.caption(
-        "Every dot is simulated. Colour is the scheme, line style is the experiment. "
-        "Open triangles had no errors and mark an upper bound."
-    )
+    with card("Bit error rate vs SNR", "ber", "bar_chart"):
+        plot(experiment_fig(curves), "studio-ber")
+        st.caption(
+            "Every dot is simulated. Colour and marker show the scheme, line style the "
+            "experiment. Open triangles had no errors and mark an upper bound."
+        )
 
-    st.subheader("Lowest SNR that meets the goal")
-    st.dataframe(
-        [_summary(name, runs[name], curves[name]) for name in chosen], hide_index=True
-    )
-    st.caption(
-        "Read from the simulated points, so it is only as fine as the SNR step. A "
-        "point counts when the upper end of its 95% interval is within the goal."
-    )
+    with card("Lowest SNR that meets the goal", "goal", "target"):
+        st.dataframe(
+            [_summary(name, runs[name], curves[name]) for name in chosen],
+            hide_index=True,
+        )
+        st.caption(
+            "Read from the simulated points, so it is only as fine as the SNR step. A "
+            "point counts when the upper end of its 95% interval is within the goal."
+        )
 
     parts = []
     for name in chosen:

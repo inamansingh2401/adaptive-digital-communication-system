@@ -5,7 +5,7 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 import streamlit as st
-from runner import error_rate, plot, symbols, waveform
+from runner import card, error_rate, plot, symbols, waveform
 
 from adcs.metrics import bit_errors, errors_per_group, evm_rms, symbol_errors
 from adcs.visualization import constellation_fig, eye_fig, waveform_fig
@@ -39,22 +39,20 @@ def render(link):
         _signal(result)
     with points:
         _constellation(link)
-    with bits:
+    with bits, card("Sent and recovered bits", "bits", "table_rows"):
         _bits(link, result)
 
 
 def _signal(result):
     left, right = st.columns(2)
-    with left:
-        st.subheader("Matched filter output")
+    with left, card("Matched filter output", "filter", "graphic_eq"):
         plot(waveform_fig(result, "mf"), "rx-waveform")
         st.caption(
             "The filter has the same shape as the transmitted pulse, which gives the "
             "highest SNR at the symbol instants. Dots mark the samples used for "
             "decisions."
         )
-    with right:
-        st.subheader("Eye diagram")
+    with right, card("Eye diagram", "eye", "visibility"):
         eye = st.container()
         st.caption(
             "An open eye at time 0 means symbols can be told apart. Noise closes it. "
@@ -67,7 +65,7 @@ def _signal(result):
 
 def _constellation(link):
     left, right = st.columns([3, 2])
-    with right:
+    with right, card("Reading the diagram", "reading", "info"):
         points = st.slider("Points shown", 200, 5000, 2000, 200)
         before = fast = False
         if link.channel == "Rayleigh":
@@ -99,7 +97,7 @@ def _constellation(link):
         st.markdown(
             "Each label is the bit group of that point. Neighbours differ in exactly "
             "one bit (Gray coding), so the most likely mistake costs one bit.\n\n"
-            "Dashed lines are the decision boundaries. A symbol that crosses one is "
+            "The thin lines are the decision boundaries. A symbol that crosses one is "
             "decoded as the wrong point."
         )
         if link.channel == "Rayleigh":
@@ -108,7 +106,7 @@ def _constellation(link):
                 "lost in a fade, so faded symbols scatter widely. Points outside the "
                 "axes are not drawn."
             )
-    with left:
+    with left, card("Constellation diagram", "constellation", "scatter_plot"):
         plot(constellation_fig(result, not before, points), "constellation-main")
 
 

@@ -22,29 +22,16 @@ from adcs.modulation import constellation, label_bits
 from adcs.results import AdaptiveTrace, BerCurve, LinkResult
 from adcs.signal_analysis import eye_traces, psd_welch, theoretical_psd
 
-THEMES = {
-    "dark": {
-        "surface": "#171717", "ink": "#f0eee7", "muted": "#aba9a3",
-        "grid": "#272625", "axis": "#53524f",
-        "signal": "#f0eee7", "measured": "#d0a52c", "wrong": "#f0eee7",
-        "plain": "#84837f",
-        "series": ("#9b9993", "#f0eee7", "#d0a52c"),
-    },
-    "light": {
-        "surface": "#ffffff", "ink": "#17151b", "muted": "#625c6b",
-        "grid": "#f0ebf6", "axis": "#cbbfdb",
-        "signal": "#17151b", "measured": "#7655a6", "wrong": "#17151b",
-        "plain": "#b9a8d3",
-        "series": ("#6a6472", "#a47fdb", "#542b83"),
-    },
+PALETTE = {
+    "surface": "#ffffff", "ink": "#17151b", "muted": "#625c6b",
+    "grid": "#f0ebf6", "axis": "#cbbfdb",
+    "signal": "#17151b", "measured": "#7655a6", "wrong": "#17151b",
+    "plain": "#b9a8d3",
+    "series": ("#6a6472", "#a47fdb", "#542b83"),
 }  # fmt: skip
 DASHES = ("solid", "8px,4px", "2px,3px", "10px,4px,2px,4px")  # one per experiment
 LINES = ("2px,4px", "10px,4px", "solid")  # one per scheme, in the same order
 SYMBOLS = ("circle", "diamond", "square")  # so schemes differ without colour too
-
-
-def _theme(name: str) -> dict:
-    return THEMES["dark" if name == "dark" else "light"]
 
 
 def _colour(scheme: Modulation, t: dict) -> str:
@@ -115,7 +102,6 @@ def waveform_fig(
     result: LinkResult,
     kind: str = "tx",
     n_symbols: int = 24,
-    theme: str = "light",
     height: int = 440,
 ) -> go.Figure:
     """Plot I and Q against time for the first symbols.
@@ -123,7 +109,7 @@ def waveform_fig(
     ``kind`` is "tx" (sent), "rx" (received over sent) or "mf" (equalised
     matched filter output). Dots on "tx" and "mf" mark the symbol instants.
     """
-    t, c = _theme(theme), result.config
+    t, c = PALETTE, result.config
     n_symbols = min(n_symbols, c.n_symbols)
     delay = (result.taps.size - 1) // 2 * (2 if kind == "mf" else 1)
     idx = np.arange(delay, delay + n_symbols * c.sps)
@@ -165,10 +151,10 @@ def waveform_fig(
 
 
 def passband_fig(
-    time_s: NDArray, carrier_wave: NDArray, envelope: NDArray, theme: str = "light"
+    time_s: NDArray, carrier_wave: NDArray, envelope: NDArray
 ) -> go.Figure:
     """Plot the real signal on a carrier with its envelope."""
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure(
         [
             _line(time_s * 1e6, carrier_wave, "Signal on carrier", t["measured"], 1.5),
@@ -180,11 +166,9 @@ def passband_fig(
     return _style(fig, t, 320)
 
 
-def psd_fig(
-    result: LinkResult, received: bool = False, theme: str = "light"
-) -> go.Figure:
+def psd_fig(result: LinkResult, received: bool = False) -> go.Figure:
     """Plot the estimated spectrum over the theoretical one."""
-    t, c = _theme(theme), result.config
+    t, c = PALETTE, result.config
     wave = result.rx_waveform / result.h if received else result.tx_waveform
     n0 = result.n0 / abs(result.h[0]) ** 2 if received else 0.0
     fs = c.sample_rate_hz
@@ -212,9 +196,9 @@ def psd_fig(
     return _style(fig, t, 360, hovermode="x unified")
 
 
-def eye_fig(result: LinkResult, n_traces: int = 150, theme: str = "light") -> go.Figure:
+def eye_fig(result: LinkResult, n_traces: int = 150) -> go.Figure:
     """Overlay two-symbol windows of the equalised matched filter output."""
-    t, c = _theme(theme), result.config
+    t, c = PALETTE, result.config
     n_traces = min(n_traces, c.n_symbols - 2)
     traces = eye_traces(result.mf_waveform, c.sps, result.taps.size - 1, n_traces)
     x = np.append(np.arange(-c.sps, c.sps + 1) / c.sps, np.nan)
@@ -239,11 +223,10 @@ def constellation_fig(
     result: LinkResult,
     equalised: bool = True,
     max_points: int = 3000,
-    theme: str = "light",
     height: int = 540,
 ) -> go.Figure:
     """Plot received symbols, ideal points and decision boundaries."""
-    t, scheme = _theme(theme), result.config.scheme
+    t, scheme = PALETTE, result.config.scheme
     k = scheme.bits_per_symbol
     z = (result.eq_symbols if equalised else result.rx_symbols)[:max_points]
     sent = result.tx_bits.reshape(-1, k)[:max_points]
@@ -295,9 +278,9 @@ def constellation_fig(
     return _style(fig, t, height)
 
 
-def fading_fig(power_db: NDArray, theme: str = "light") -> go.Figure:
+def fading_fig(power_db: NDArray) -> go.Figure:
     """Plot channel gain power over blocks."""
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure([_line(np.arange(power_db.size), power_db, "", t["signal"])])
     _reference_line(fig, t, 0, "Average, 0 dB")
     fig.update_xaxes(title_text="Block")
@@ -310,7 +293,6 @@ def ber_fig(
     metric: str = "ber",
     axis: str = "Es/N0",
     target_ber: float | None = None,
-    theme: str = "light",
     height: int = 520,
     marked: tuple[Modulation, float, float] | None = None,
 ) -> go.Figure:
@@ -322,7 +304,7 @@ def ber_fig(
     because zero cannot be plotted and is not what was learned. Only the
     simulated points are in the legend. Lines and triangles share their colours.
     """
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure()
     lowest = 1e-1
     for curve in curves:
@@ -396,6 +378,8 @@ def _name_curves(fig, curves, lowest, target_ber) -> None:
     """Write each scheme beside its theory curve, where the curves are far apart."""
     level = np.log10(target_ber / 4) if target_ber else 0.5 * np.log10(lowest)
     level = max(level, 0.8 * np.log10(lowest))
+    if target_ber and abs(level - np.log10(target_ber)) < 0.55:  # keep off its line
+        level = np.log10(target_ber) + 0.7
     spots = []
     for curve in curves:
         line = next(d for d in fig.data if d.name == f"{curve.scheme} theory")
@@ -408,17 +392,17 @@ def _name_curves(fig, curves, lowest, target_ber) -> None:
     for text, x, y, at_end in spots:
         where = (
             {"xanchor": "right", "yshift": 13} if at_end
-            else {"xanchor": "left", "xshift": 7}
+            else {"xanchor": "left", "xshift": 7, "yshift": 7}
         )  # fmt: skip
         fig.add_annotation(x=x, y=y, text=text, showarrow=False, **where)
 
 
-def experiment_fig(runs: dict[str, list[BerCurve]], theme: str = "light") -> go.Figure:
+def experiment_fig(runs: dict[str, list[BerCurve]]) -> go.Figure:
     """Overlay the simulated BER of several experiments.
 
     Colour shows the scheme, line style shows the experiment.
     """
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure()
     lowest = 1e-1
     for dash, (name, curves) in zip(DASHES, runs.items(), strict=False):
@@ -454,17 +438,14 @@ def experiment_fig(runs: dict[str, list[BerCurve]], theme: str = "light") -> go.
 
 
 def goodput_fig(
-    curves: list[BerCurve],
-    symbol_rate_hz: float,
-    target_ber: float,
-    theme: str = "light",
+    curves: list[BerCurve], symbol_rate_hz: float, target_ber: float
 ) -> go.Figure:
     """Plot simulated goodput, and the fastest scheme within the target BER.
 
     The rings apply the thresholds to the exact SNR. They are not a run of the
     controller, which also has hysteresis and a delay.
     """
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure()
     chosen = None
     limits = thresholds(target_ber)
@@ -495,9 +476,9 @@ def goodput_fig(
     return _style(fig, t, 420, hovermode="x unified")
 
 
-def adaptive_fig(trace: AdaptiveTrace, theme: str = "light") -> go.Figure:
+def adaptive_fig(trace: AdaptiveTrace) -> go.Figure:
     """Plot SNR coloured by the chosen scheme, the scheme, and the BER."""
-    t, target = _theme(theme), trace.config.target_ber
+    t, target = PALETTE, trace.config.target_ber
     block = np.arange(trace.esn0_true_db.size)
     chosen = np.array([str(s) for s in trace.scheme])
     fig = make_subplots(
@@ -544,11 +525,9 @@ def adaptive_fig(trace: AdaptiveTrace, theme: str = "light") -> go.Figure:
     return fig
 
 
-def history_fig(
-    trace: AdaptiveTrace, height: int = 400, theme: str = "light"
-) -> go.Figure:
+def history_fig(trace: AdaptiveTrace, height: int = 400) -> go.Figure:
     """Plot the SNR of a run coloured by the scheme used, with every switch marked."""
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure()
     _snr_by_scheme(fig, trace, t)
     for scheme, level in thresholds(trace.config.target_ber).items():
@@ -584,13 +563,13 @@ def _snr_by_scheme(fig, trace, t, **where) -> None:
 
 def comparison_fig(
     names: list[str], goodput_mbps: list[float], errors: list[int], bits: list[int],
-    target_ber: float, theme: str = "light",
+    target_ber: float
 ) -> go.Figure:  # fmt: skip
     """Compare goodput and BER of the adaptive run with fixed schemes.
 
     A run without errors is drawn as an open triangle at its 95% upper bound.
     """
-    t = _theme(theme)
+    t = PALETTE
     ber = [
         e / n if e else wilson_interval(0, n)[1]
         for e, n in zip(errors, bits, strict=True)

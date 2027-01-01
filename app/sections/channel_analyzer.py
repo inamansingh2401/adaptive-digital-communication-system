@@ -2,7 +2,7 @@
 
 import numpy as np
 import streamlit as st
-from runner import plot, waveform
+from runner import card, plot, waveform
 from scipy.special import j0
 
 from adcs.channel import GRID, jakes_gains
@@ -24,16 +24,14 @@ def render(link):
     )  # fmt: skip
 
     left, right = st.columns(2)
-    with left:
-        st.subheader("Received waveform")
+    with left, card("Received waveform", "waveform", "graphic_eq"):
         plot(waveform_fig(result, "rx"), "ch-waveform")
         st.caption(
             f"The raw waveform looks {10 * np.log10(link.sps):.0f} dB noisier than the "
             f"SNR setting. Each symbol is spread over {link.sps} samples, and the "
             "matched filter adds them back together."
         )
-    with right:
-        st.subheader("Received spectrum")
+    with right, card("Received spectrum", "spectrum", "equalizer"):
         plot(psd_fig(result, received=True).update_layout(height=440), "ch-psd")
         st.caption(
             "White noise fills every frequency equally, which sets the flat floor."
@@ -45,20 +43,24 @@ def render(link):
             )
         )
 
-    st.subheader("The channel model")
-    st.latex(
-        r"y = h\,s + n, \qquad n \sim \mathcal{CN}(0, N_0), \quad N_0 = E_s/\gamma"
-    )
+    with card("The channel model", "model", "air"):
+        st.latex(
+            r"y = h\,s + n, \qquad n \sim \mathcal{CN}(0, N_0), \quad N_0 = E_s/\gamma"
+        )
+        if link.channel != "Rayleigh":
+            st.markdown("Here h = 1. Choose Rayleigh in the sidebar to add fading.")
 
     if link.channel == "Rayleigh":
-        st.subheader("How fading moves over time")
-        doppler = st.slider("Doppler × block time", 0.0, 0.2, 0.02, 0.005)
-        rho = float(j0(2 * np.pi * doppler))
-        gains = jakes_gains(300, doppler, stream(link.seed, "fading"))[:, GRID // 2]
-        plot(fading_fig(20 * np.log10(np.abs(gains))), "ch-fading")
-        st.caption(
-            f"Correlation between neighbouring blocks: {rho:.3f}. Faster movement "
-            "means the last measurement says less about the next block."
-        )
-    else:
-        st.info("Choose the Rayleigh channel in the sidebar to add fading.")
+        with card("How fading moves over time", "fading", "show_chart"):
+            _fading(link)
+
+
+def _fading(link):
+    doppler = st.slider("Doppler × block time", 0.0, 0.2, 0.02, 0.005)
+    rho = float(j0(2 * np.pi * doppler))
+    gains = jakes_gains(300, doppler, stream(link.seed, "fading"))[:, GRID // 2]
+    plot(fading_fig(20 * np.log10(np.abs(gains))), "ch-fading")
+    st.caption(
+        f"Correlation between neighbouring blocks: {rho:.3f}. Faster movement "
+        "means the last measurement says less about the next block."
+    )

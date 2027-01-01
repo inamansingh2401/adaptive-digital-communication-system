@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 from runner import (
     adaptive,
+    card,
     error_rate,
     fixed,
     lead_metric,
@@ -75,9 +76,9 @@ def render(link):
     )
     with run:
         _run(config, trace)
-    with gain:
+    with gain, card("Adaptive against fixed schemes", "gain", "bar_chart"):
         _against_fixed(config, trace)
-    with why:
+    with why, card("Where the thresholds come from", "why", "functions"):
         _thresholds(config)
 
 
@@ -88,13 +89,14 @@ def _run(config, trace):
             f"Part of this run is below {limits['BPSK']:.1f} dB, where no scheme meets "
             "the target. The system stays on BPSK there, which raises the average BER."
         )
-    plot(adaptive_fig(trace), "adaptive-main")
+    with card("Scheme and error rate over the run", "run", "timeline"):
+        plot(adaptive_fig(trace), "adaptive-main")
     log = decisions(trace)
-    st.subheader("Every change and its reason")
-    if log:
-        st.dataframe(decision_table(log), hide_index=True)
-    else:
-        st.info("The SNR never crossed a switching level in this run.")
+    with card("Every change and its reason", "log", "table_rows"):
+        if log:
+            st.dataframe(decision_table(log), hide_index=True)
+        else:
+            st.info("The SNR never crossed a switching level in this run.")
 
 
 def _against_fixed(config, trace):

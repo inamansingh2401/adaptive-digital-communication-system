@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import streamlit as st
-from runner import plot, waveform
+from runner import card, plot, waveform
 
 from adcs.pulse_shaping import to_passband
 from adcs.visualization import passband_fig, psd_fig, waveform_fig
@@ -19,8 +19,7 @@ def render(link):
     result = waveform(link)
     k = link.scheme.bits_per_symbol
     left, right = st.columns([2, 3])
-    with left:
-        st.subheader("1. Bits become symbols")
+    with left, card("1. Bits become symbols", "symbols", "memory"):
         st.markdown(
             f"{link.scheme} carries **{k} bit{'s' * (k > 1)}** per symbol. The scale "
             "factor keeps the average symbol energy at 1."
@@ -38,8 +37,7 @@ def render(link):
         st.dataframe(
             table.style.format({"I": "{:+.3f}", "Q": "{:+.3f}"}), hide_index=True
         )
-    with right:
-        st.subheader("2. Symbols become a waveform")
+    with right, card("2. Symbols become a waveform", "waveform", "graphic_eq"):
         st.markdown(
             "A root raised cosine pulse limits the bandwidth. Before the receiver's "
             "matched filter, neighbouring pulses still overlap at the symbol instants."
@@ -47,8 +45,7 @@ def render(link):
         plot(waveform_fig(result, "tx"), "tx-waveform")
 
     left, right = st.columns(2)
-    with left:
-        st.subheader("3. The waveform modulates a carrier")
+    with left, card("3. The waveform modulates a carrier", "carrier", "cell_tower"):
         start = (result.taps.size - 1) // 2
         part = result.tx_waveform[start : start + 12 * link.sps]
         # Interpolate so that each carrier cycle has enough points to look smooth.
@@ -68,10 +65,10 @@ def render(link):
             "The simulation itself works at baseband, which is mathematically "
             "equivalent."
         )
-    with right:
-        st.subheader("4. Power spectral density")
+    with right, card("4. Power spectral density", "psd", "equalizer"):
         plot(psd_fig(result), "tx-psd")
         st.caption(
-            f"Dashed lines mark the occupied bandwidth, (1 + roll-off) × symbol rate = "
+            "The two thin vertical lines mark the occupied bandwidth, "
+            "(1 + roll-off) × symbol rate = "
             f"{(1 + link.rolloff) * link.symbol_rate_hz / 1e6:.3g} MHz."
         )

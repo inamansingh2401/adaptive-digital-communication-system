@@ -66,7 +66,7 @@ Modules communicate only through function arguments and return values. The signa
 
 ## Dashboard
 
-`app/main.py` draws the navigation and the sidebar, then calls the `render` function of one module in `app/sections/`. `status.py` and `signal_chain.py` draw the two panels at the top of the Control Center. The look is set in `.streamlit/config.toml` and in the style block of `runner.py`.
+`app/main.py` draws the navigation and the sidebar, then calls the `render` function of one module in `app/sections/`. `status.py` and `signal_chain.py` draw the Adaptive Modulation and Transmission Pipeline cards of the Control Center. The look is set in `.streamlit/config.toml` and in the style block of `runner.py`.
 
 - **Auto** in the sidebar applies the controller's switching rule to the SNR of the current burst. It does not use BER feedback, which only the full runs in Adaptive Intelligence have.
 - **Live mode** simulates burst n with the sidebar's seed plus n, so any live burst can be repeated.

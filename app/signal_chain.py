@@ -7,12 +7,11 @@ from base64 import b64encode
 import numpy as np
 
 from adcs.results import LinkResult
-from adcs.visualization import THEMES
+from adcs.visualization import PALETTE
 
 WIDTH, HEIGHT = 110, 84
 BITS, SHOWN = 4, 8  # symbols listed as bits, and drawn as waveforms
-_T = THEMES["light"]
-SENT, RECEIVED = _T["signal"], _T["measured"]
+SENT, RECEIVED = PALETTE["signal"], PALETTE["measured"]
 
 
 def pipeline_html(result: LinkResult, burst_db: float) -> str:
