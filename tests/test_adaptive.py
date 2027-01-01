@@ -2,9 +2,16 @@ import numpy as np
 import pytest
 
 from adcs import theory
-from adcs.adaptive import MARGIN_MAX_DB, AdaptiveController, thresholds
+from adcs.adaptive import (
+    MARGIN_MAX_DB,
+    AdaptiveController,
+    decisions,
+    next_scheme,
+    thresholds,
+)
 from adcs.config import AdaptiveConfig, Modulation
 from adcs.rng import stream
+from adcs.simulation import run_adaptive
 
 BPSK, QPSK, QAM16 = Modulation
 
@@ -95,3 +102,24 @@ def test_long_run_rayleigh_performance_matches_the_calculation():
         errors[mask] = theory.ber(scheme, "AWGN", db[mask]) * k[mask]
     assert errors.sum() / k.sum() == pytest.approx(8.6e-4, rel=0.05)
     assert np.mean(db < thresholds(1e-3)[BPSK]) == pytest.approx(0.047, abs=0.003)
+
+
+@pytest.mark.parametrize("channel", ["AWGN", "Rayleigh"])
+@pytest.mark.parametrize("estimator", ["Perfect", "Pilot symbols"])
+def test_every_listed_decision_follows_from_what_the_controller_saw(channel, estimator):
+    config = AdaptiveConfig(channel=channel, estimator=estimator, n_blocks=400)
+    trace = run_adaptive(config)
+    log = decisions(trace)
+    changed = [n for n in range(1, 400) if trace.scheme[n] is not trace.scheme[n - 1]]
+    assert [d.block for d in log] == changed and changed
+    for d in log:
+        assert (d.before, d.after) == (trace.scheme[d.block - 1], trace.scheme[d.block])
+        assert d.esn0_db >= d.limit_db if d.faster else d.esn0_db < d.limit_db
+
+
+def test_next_scheme_depends_on_the_scheme_in_use():
+    config = AdaptiveConfig()
+    between = thresholds(1e-3)[QPSK] + 0.5
+    assert next_scheme(BPSK, between, config) is BPSK
+    assert next_scheme(QPSK, between, config) is QPSK
+    assert next_scheme(QAM16, between, config) is QPSK

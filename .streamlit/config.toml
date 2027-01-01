@@ -1,28 +1,40 @@
 [theme]
 base = "dark"
-primaryColor = "#f6b73c"
-backgroundColor = "#2b2b2e"
-secondaryBackgroundColor = "#3a3a3e"
-textColor = "#f5f4f2"
-borderColor = "#4d4d52"
-linkColor = "#f6b73c"
-headingFontWeights = [700, 600, 600, 600, 600, 600]
-headingFontSizes = ["2.6rem", "1.5rem", "1.3rem", "1.1rem", "1rem", "1rem"]
-metricValueFontSize = "1.75rem"
+primaryColor = "#22d3ee"
+backgroundColor = "#0e1319"
+secondaryBackgroundColor = "#19222c"
+textColor = "#e8eef4"
+borderColor = "#2a3745"
+linkColor = "#22d3ee"
+font = "Archivo, sans-serif"
+headingFont = "Archivo, sans-serif"
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+headingFontSizes = ["2rem", "1.35rem", "1.15rem", "1.05rem", "1rem", "1rem"]
+metricValueFontSize = "1.9rem"
 metricValueFontWeight = 600
-baseRadius = "0.6rem"
+baseRadius = "0.3rem"
 showWidgetBorder = true
-# Info boxes are blue and warnings yellow by default.
-blueColor = "#f6b73c"
-blueBackgroundColor = "#413b30"
-blueTextColor = "#f5f4f2"
-yellowColor = "#f6b73c"
-yellowBackgroundColor = "#413b30"
-yellowTextColor = "#f5f4f2"
+# Info boxes and warnings share the secondary blue, so they do not look like data.
+blueColor = "#7fa8d9"
+blueBackgroundColor = "#172535"
+blueTextColor = "#e8eef4"
+yellowColor = "#7fa8d9"
+yellowBackgroundColor = "#172535"
+yellowTextColor = "#e8eef4"
+
+# Served by the app itself, so the look does not depend on another website.
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/archivo.woff2"
+weight = "100 900"
+style = "normal"
 
 [theme.sidebar]
-backgroundColor = "#232326"
-secondaryBackgroundColor = "#333337"
+backgroundColor = "#0a0e13"
+secondaryBackgroundColor = "#151d26"
+
+[server]
+enableStaticServing = true
 
 [client]
 toolbarMode = "viewer"

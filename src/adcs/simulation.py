@@ -91,6 +91,17 @@ def simulate_symbols(link: LinkConfig, *key: int) -> LinkResult:
     )
 
 
+def burst_esn0_db(link: LinkConfig) -> float:
+    """Return the Es/N0 of the waveform path's burst, its one fade included."""
+    return link.esn0_db + 20 * float(np.log10(abs(_burst_gain(link)[0])))
+
+
+def _burst_gain(link: LinkConfig) -> np.ndarray:
+    if link.channel is ChannelType.RAYLEIGH:
+        return rayleigh_gains(1, 1, stream(link.seed, "fading"))
+    return np.ones(1, dtype=complex)
+
+
 def simulate_waveform(link: LinkConfig) -> LinkResult:
     """Run the full chain with pulse shaping and a matched filter.
 
@@ -106,9 +117,7 @@ def simulate_waveform(link: LinkConfig) -> LinkResult:
     bits, symbols = _source(link.seed, link.scheme, link.n_symbols)
     taps = rrc_taps(link.rolloff, link.sps, link.filter_span)
     tx = shape(symbols, taps, link.sps).astype(complex)
-    h = np.ones(1, dtype=complex)
-    if link.channel is ChannelType.RAYLEIGH:
-        h = rayleigh_gains(1, 1, stream(link.seed, "fading"))
+    h = _burst_gain(link)
     rx = awgn(h * tx, n0, stream(link.seed, "noise"))
     y = matched_filter_and_sample(rx, taps, link.sps, link.n_symbols)
     z = equalise(y, h)
