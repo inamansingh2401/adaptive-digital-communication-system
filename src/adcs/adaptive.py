@@ -10,9 +10,11 @@ within a block and the SNR used already includes that block's fade.
 from __future__ import annotations
 
 from collections import deque
+from dataclasses import dataclass
 
 from adcs.config import AdaptiveConfig, ChannelType, Modulation, check_target_ber
 from adcs.metrics import wilson_interval
+from adcs.results import AdaptiveTrace
 from adcs.theory import required_esn0_db
 
 # BER feedback. These are design choices, not derived optima.
@@ -80,3 +82,45 @@ class AdaptiveController:
         if wilson_interval(total_errors, total_bits)[0] > self._config.target_ber:
             self.margin_db = min(MARGIN_MAX_DB, self.margin_db + MARGIN_STEP_DB)
             self._window.clear()  # judge the new margin on new data only
+
+
+def next_scheme(
+    current: Modulation, esn0_db: float, config: AdaptiveConfig
+) -> Modulation:
+    """Apply the controller's switching rule once, without BER feedback."""
+    controller = AdaptiveController(config)
+    controller.scheme = current
+    return controller.select(esn0_db)
+
+
+@dataclass(frozen=True)
+class Decision:
+    """One change of scheme in a run.
+
+    ``esn0_db`` is the estimate from the block before, which is what the
+    controller saw. ``limit_db`` is the level that it crossed, with any margin.
+    """
+
+    block: int
+    esn0_db: float
+    before: Modulation
+    after: Modulation
+    limit_db: float
+
+    @property
+    def faster(self) -> bool:
+        return self.after.bits_per_symbol > self.before.bits_per_symbol
+
+
+def decisions(trace: AdaptiveTrace) -> list[Decision]:
+    """List every change of scheme in a run with the level that caused it."""
+    config, limits, out = trace.config, thresholds(trace.config.target_ber), []
+    for n in range(1, len(trace.scheme)):
+        before, after = trace.scheme[n - 1], trace.scheme[n]
+        if before is after:
+            continue
+        faster = after.bits_per_symbol > before.bits_per_symbol
+        limit = limits[after] + config.hysteresis_db if faster else limits[before]
+        limit += float(trace.margin_db[n])
+        out.append(Decision(n, float(trace.esn0_est_db[n - 1]), before, after, limit))
+    return out

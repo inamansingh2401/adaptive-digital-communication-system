@@ -1,8 +1,9 @@
 """Plotly figures drawn from finished results. Nothing is simulated here.
 
-Each scheme keeps one colour and marker everywhere: teal BPSK, amber QPSK, violet
-16-QAM. The three were checked for colour-blind separation and contrast. On signal
-plots, teal is what was received or measured and amber is the clean reference.
+Each scheme keeps one colour, line style and marker everywhere: grey dotted BPSK, light
+violet dashed QPSK and solid deep violet 16-QAM. They also differ in lightness and carry
+labels. On signal plots, violet is what was received or measured, and near-black is the
+clean reference or, as a cross, a wrong decision.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from numpy.typing import NDArray
 from plotly.subplots import make_subplots
 
 from adcs import theory
-from adcs.adaptive import thresholds
+from adcs.adaptive import decisions, thresholds
 from adcs.config import Modulation
 from adcs.demodulation import QAM16_BOUNDARY
 from adcs.metrics import esn0_to_ebn0_db, wilson_interval
@@ -21,29 +22,24 @@ from adcs.modulation import constellation, label_bits
 from adcs.results import AdaptiveTrace, BerCurve, LinkResult
 from adcs.signal_analysis import eye_traces, psd_welch, theoretical_psd
 
-THEMES = {
-    "dark": {
-        "surface": "#1f1f22", "ink": "#f5f4f2", "muted": "#b9b7b3",
-        "grid": "#343438", "axis": "#5c5c62",
-        "signal": "#f6b73c", "measured": "#2bb89d",
-        "series": ("#2bb89d", "#f6b73c", "#c774e8"),
-    },
-    "light": {
-        "surface": "#ffffff", "ink": "#111111", "muted": "#666666",
-        "grid": "#e8e8e8", "axis": "#c4c4c4",
-        "signal": "#d9731a", "measured": "#0b8f7c",
-        "series": ("#0b8f7c", "#d9731a", "#8a3fb0"),
-    },
+PALETTE = {
+    "surface": "#ffffff", "ink": "#17151b", "muted": "#625c6b",
+    "grid": "#f0ebf6", "axis": "#cbbfdb",
+    "signal": "#17151b", "measured": "#7655a6", "wrong": "#17151b",
+    "plain": "#b9a8d3",
+    "series": ("#6a6472", "#a47fdb", "#542b83"),
 }  # fmt: skip
+DASHES = ("solid", "8px,4px", "2px,3px", "10px,4px,2px,4px")  # one per experiment
+LINES = ("2px,4px", "10px,4px", "solid")  # one per scheme, in the same order
 SYMBOLS = ("circle", "diamond", "square")  # so schemes differ without colour too
-
-
-def _theme(name: str) -> dict:
-    return THEMES["light" if name == "light" else "dark"]
 
 
 def _colour(scheme: Modulation, t: dict) -> str:
     return t["series"][list(Modulation).index(scheme)]
+
+
+def _dash(scheme: Modulation) -> str:
+    return LINES[list(Modulation).index(scheme)]
 
 
 def _symbol(scheme: Modulation) -> str:
@@ -55,7 +51,11 @@ def _style(fig: go.Figure, t: dict, height: int, **layout) -> go.Figure:
         height=height,
         paper_bgcolor=t["surface"],
         plot_bgcolor=t["surface"],
-        font={"family": "system-ui, sans-serif", "size": 13, "color": t["muted"]},
+        font={
+            "family": "Archivo, system-ui, sans-serif",
+            "size": 13,
+            "color": t["muted"],
+        },
         margin={"l": 64, "r": 24, "t": 76, "b": 60},
         legend={
             "orientation": "h",
@@ -79,14 +79,14 @@ def _style(fig: go.Figure, t: dict, height: int, **layout) -> go.Figure:
     return fig
 
 
-def _reference_line(fig, t, y, text, log=False, **where) -> None:
+def _reference_line(fig, t, y, text, log=False, side="left", **where) -> None:
     fig.add_hline(
         y=y,
-        line={"color": t["muted"], "width": 1.5, "dash": "6px,4px"},
+        line={"color": t["axis"], "width": 1},
         annotation={"text": text, "font": {"color": t["muted"], "size": 12}}
         # On a log axis Plotly places annotations by exponent, unlike lines.
         | ({"y": float(np.log10(y))} if log else {}),
-        annotation_position="top left",
+        annotation_position=f"top {side}",
         **where,
     )
 
@@ -102,14 +102,14 @@ def waveform_fig(
     result: LinkResult,
     kind: str = "tx",
     n_symbols: int = 24,
-    theme: str = "dark",
+    height: int = 440,
 ) -> go.Figure:
     """Plot I and Q against time for the first symbols.
 
     ``kind`` is "tx" (sent), "rx" (received over sent) or "mf" (equalised
     matched filter output). Dots on "tx" and "mf" mark the symbol instants.
     """
-    t, c = _theme(theme), result.config
+    t, c = PALETTE, result.config
     n_symbols = min(n_symbols, c.n_symbols)
     delay = (result.taps.size - 1) // 2 * (2 if kind == "mf" else 1)
     idx = np.arange(delay, delay + n_symbols * c.sps)
@@ -147,14 +147,14 @@ def waveform_fig(
             )  # fmt: skip
     fig.update_xaxes(title_text="Time (symbol periods)", row=2, col=1)
     fig.update_yaxes(title_text="Amplitude")
-    return _style(fig, t, 440, hovermode="x unified")
+    return _style(fig, t, height, hovermode="x unified")
 
 
 def passband_fig(
-    time_s: NDArray, carrier_wave: NDArray, envelope: NDArray, theme: str = "dark"
+    time_s: NDArray, carrier_wave: NDArray, envelope: NDArray
 ) -> go.Figure:
     """Plot the real signal on a carrier with its envelope."""
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure(
         [
             _line(time_s * 1e6, carrier_wave, "Signal on carrier", t["measured"], 1.5),
@@ -166,11 +166,9 @@ def passband_fig(
     return _style(fig, t, 320)
 
 
-def psd_fig(
-    result: LinkResult, received: bool = False, theme: str = "dark"
-) -> go.Figure:
+def psd_fig(result: LinkResult, received: bool = False) -> go.Figure:
     """Plot the estimated spectrum over the theoretical one."""
-    t, c = _theme(theme), result.config
+    t, c = PALETTE, result.config
     wave = result.rx_waveform / result.h if received else result.tx_waveform
     n0 = result.n0 / abs(result.h[0]) ** 2 if received else 0.0
     fs = c.sample_rate_hz
@@ -189,16 +187,18 @@ def psd_fig(
     for edge in (-1, 1):
         fig.add_vline(
             x=edge * (1 + c.rolloff) / 2,
-            line={"color": t["muted"], "width": 1.5, "dash": "6px,4px"},
+            line={"color": t["axis"], "width": 1},
         )
+    # Start the axis a little below the noise floor, when there is one.
+    lowest = max(-80.0, 10 * np.log10(n0) - 15) if received else -80.0
     fig.update_xaxes(title_text="Frequency / symbol rate", range=[-2, 2])
-    fig.update_yaxes(title_text="PSD (dB, 0 = in-band level)", range=[-80, 10])
+    fig.update_yaxes(title_text="PSD (dB, 0 = in-band level)", range=[lowest, 10])
     return _style(fig, t, 360, hovermode="x unified")
 
 
-def eye_fig(result: LinkResult, n_traces: int = 150, theme: str = "dark") -> go.Figure:
+def eye_fig(result: LinkResult, n_traces: int = 150) -> go.Figure:
     """Overlay two-symbol windows of the equalised matched filter output."""
-    t, c = _theme(theme), result.config
+    t, c = PALETTE, result.config
     n_traces = min(n_traces, c.n_symbols - 2)
     traces = eye_traces(result.mf_waveform, c.sps, result.taps.size - 1, n_traces)
     x = np.append(np.arange(-c.sps, c.sps + 1) / c.sps, np.nan)
@@ -211,7 +211,7 @@ def eye_fig(result: LinkResult, n_traces: int = 150, theme: str = "dark") -> go.
                   showlegend=False, hoverinfo="skip"), 1, col,
         )  # fmt: skip
         fig.add_vline(
-            x=0, line={"color": t["muted"], "width": 1.5, "dash": "6px,4px"},
+            x=0, line={"color": t["axis"], "width": 1},
             row=1, col=col,
         )  # fmt: skip
     fig.update_xaxes(title_text="Time from symbol instant (periods)")
@@ -223,10 +223,10 @@ def constellation_fig(
     result: LinkResult,
     equalised: bool = True,
     max_points: int = 3000,
-    theme: str = "dark",
+    height: int = 540,
 ) -> go.Figure:
     """Plot received symbols, ideal points and decision boundaries."""
-    t, scheme = _theme(theme), result.config.scheme
+    t, scheme = PALETTE, result.config.scheme
     k = scheme.bits_per_symbol
     z = (result.eq_symbols if equalised else result.rx_symbols)[:max_points]
     sent = result.tx_bits.reshape(-1, k)[:max_points]
@@ -234,12 +234,13 @@ def constellation_fig(
     fig = go.Figure()
     for mask, name, colour, size in (
         (~wrong, "Correct", t["measured"], 4),
-        (wrong, "Wrong decision", t["signal"], 7),
+        (wrong, "Wrong decision", t["wrong"], 7),
     ):
         fig.add_trace(
             go.Scattergl(
                 x=z[mask].real, y=z[mask].imag, mode="markers", name=name,
                 marker={"color": colour, "size": size,
+                        "symbol": "circle" if name == "Correct" else "x",
                         "opacity": 0.65 if name == "Correct" else 1},
                 hovertemplate="I %{x:.3f}<br>Q %{y:.3f}<extra></extra>",
             )
@@ -247,7 +248,7 @@ def constellation_fig(
     points = constellation(scheme)
     labels = ["".join(map(str, row)) for row in label_bits(scheme)]
     fig.add_trace(
-        go.Scatter(
+        go.Scattergl(
             x=points.real, y=points.imag, mode="markers", name="Ideal point",
             text=labels,
             marker={"color": t["ink"], "size": 11,
@@ -263,7 +264,7 @@ def constellation_fig(
         )  # fmt: skip
     if equalised:
         cuts = [0, -QAM16_BOUNDARY, QAM16_BOUNDARY] if k == 4 else [0]
-        line = {"color": t["muted"], "width": 1, "dash": "6px,4px"}
+        line = {"color": t["axis"], "width": 1}
         for cut in cuts:
             fig.add_vline(x=cut, line=line)
             if k > 1:
@@ -274,12 +275,12 @@ def constellation_fig(
     fig.update_yaxes(
         title_text="Quadrature (Q)", range=[-limit, limit], scaleanchor="x"
     )
-    return _style(fig, t, 540)
+    return _style(fig, t, height)
 
 
-def fading_fig(power_db: NDArray, theme: str = "dark") -> go.Figure:
+def fading_fig(power_db: NDArray) -> go.Figure:
     """Plot channel gain power over blocks."""
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure([_line(np.arange(power_db.size), power_db, "", t["signal"])])
     _reference_line(fig, t, 0, "Average, 0 dB")
     fig.update_xaxes(title_text="Block")
@@ -292,14 +293,18 @@ def ber_fig(
     metric: str = "ber",
     axis: str = "Es/N0",
     target_ber: float | None = None,
-    theme: str = "dark",
+    height: int = 520,
+    marked: tuple[Modulation, float, float] | None = None,
 ) -> go.Figure:
     """Plot simulated points over theoretical curves on a log scale.
 
+    ``marked`` is (scheme, Es/N0 in dB, error rate) of one link to point out.
+
     Points with no errors are drawn as open triangles at the 95% upper bound,
-    because zero cannot be plotted and is not what was learned.
+    because zero cannot be plotted and is not what was learned. Only the
+    simulated points are in the legend. Lines and triangles share their colours.
     """
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure()
     lowest = 1e-1
     for curve in curves:
@@ -312,7 +317,8 @@ def ber_fig(
         fig.add_trace(
             _line(fine + shift, formula(curve.scheme, curve.channel, fine),
                   f"{curve.scheme} theory", colour,
-                  hovertemplate="%{y:.2e}")
+                  showlegend=False, hovertemplate="%{y:.2e}")
+            .update(line_dash=_dash(curve.scheme))
         )  # fmt: skip
         seen = curve.n_errors > 0
         bars = None
@@ -336,6 +342,7 @@ def ber_fig(
                 go.Scatter(
                     x=x[~seen], y=curve.ci_high[~seen], mode="markers",
                     name=f"{curve.scheme} no errors, upper bound",
+                    showlegend=False,
                     marker={"color": colour, "size": 10,
                             "symbol": "triangle-down-open"},
                     hovertemplate="below %{y:.2e}",
@@ -344,6 +351,19 @@ def ber_fig(
             lowest = min(lowest, curve.ci_high[~seen].min())
         if np.any(seen):
             lowest = min(lowest, measured[seen].min())
+    if marked:
+        scheme, db, rate = marked
+        shift = esn0_to_ebn0_db(0, scheme.bits_per_symbol) if axis == "Eb/N0" else 0.0
+        fig.add_trace(
+            go.Scatter(
+                x=[db + shift], y=[rate], mode="markers", name="Your link, theory",
+                marker={"symbol": "circle-open", "size": 20, "color": t["ink"],
+                        "line": {"width": 2.5}},
+                hovertemplate="%{y:.2e}",
+            )
+        )  # fmt: skip
+        lowest = min(lowest, max(rate, 1e-7))
+    _name_curves(fig, curves, lowest, target_ber)
     if target_ber:
         _reference_line(fig, t, target_ber, f"Target BER {target_ber:.0e}", log=True)
     fig.update_xaxes(title_text=f"{axis} (dB)")
@@ -351,22 +371,81 @@ def ber_fig(
         title_text="Bit error rate" if metric == "ber" else "Symbol error rate",
         type="log", range=[np.log10(lowest) - 0.7, 0], exponentformat="power", dtick=1,
     )  # fmt: skip
-    fig = _style(fig, t, 520, hovermode="x unified")
-    return fig.update_layout(margin_t=100)
+    return _style(fig, t, height, hovermode="x unified")
+
+
+def _name_curves(fig, curves, lowest, target_ber) -> None:
+    """Write each scheme beside its theory curve, where the curves are far apart."""
+    level = np.log10(target_ber / 4) if target_ber else 0.5 * np.log10(lowest)
+    level = max(level, 0.8 * np.log10(lowest))
+    if target_ber and abs(level - np.log10(target_ber)) < 0.55:  # keep off its line
+        level = np.log10(target_ber) + 0.7
+    spots = []
+    for curve in curves:
+        line = next(d for d in fig.data if d.name == f"{curve.scheme} theory")
+        x, y = np.asarray(line.x), np.log10(np.maximum(line.y, 1e-300))
+        at = int(np.argmax(y <= level)) if y[-1] <= level else x.size - 1
+        if spots and abs(spots[-1][1] - x[at]) < 0.5:  # the same curve per bit
+            spots[-1][0] += f", {curve.scheme}"
+        else:
+            spots.append([str(curve.scheme), x[at], y[at], at == x.size - 1])
+    for text, x, y, at_end in spots:
+        where = (
+            {"xanchor": "right", "yshift": 13} if at_end
+            else {"xanchor": "left", "xshift": 7, "yshift": 7}
+        )  # fmt: skip
+        fig.add_annotation(x=x, y=y, text=text, showarrow=False, **where)
+
+
+def experiment_fig(runs: dict[str, list[BerCurve]]) -> go.Figure:
+    """Overlay the simulated BER of several experiments.
+
+    Colour shows the scheme, line style shows the experiment.
+    """
+    t = PALETTE
+    fig = go.Figure()
+    lowest = 1e-1
+    for dash, (name, curves) in zip(DASHES, runs.items(), strict=False):
+        for curve in curves:
+            seen = curve.n_errors > 0
+            y = np.where(seen, curve.ber, curve.ci_high)
+            lowest = min(lowest, y.min())
+            colour = _colour(curve.scheme, t)
+            trace = _line(
+                curve.esn0_db, np.where(seen, curve.ber, np.nan),
+                f"{name}, {curve.scheme}", colour, hovertemplate="%{y:.2e}",
+            )  # fmt: skip
+            marker = {"size": 9, "symbol": _symbol(curve.scheme)}
+            fig.add_trace(
+                trace.update(mode="lines+markers", line_dash=dash, marker=marker)
+            )
+            if not seen.all():
+                fig.add_trace(
+                    go.Scatter(
+                        x=curve.esn0_db[~seen], y=curve.ci_high[~seen], mode="markers",
+                        name=f"{name}, {curve.scheme}, no errors", showlegend=False,
+                        marker={"color": colour, "size": 10,
+                                "symbol": "triangle-down-open"},
+                        hovertemplate="below %{y:.2e}",
+                    )
+                )  # fmt: skip
+    fig.update_xaxes(title_text="Es/N0 (dB)")
+    fig.update_yaxes(
+        title_text="Bit error rate", type="log", range=[np.log10(lowest) - 0.5, 0],
+        exponentformat="power", dtick=1,
+    )  # fmt: skip
+    return _style(fig, t, 520, hovermode="x unified")
 
 
 def goodput_fig(
-    curves: list[BerCurve],
-    symbol_rate_hz: float,
-    target_ber: float,
-    theme: str = "dark",
+    curves: list[BerCurve], symbol_rate_hz: float, target_ber: float
 ) -> go.Figure:
     """Plot simulated goodput, and the fastest scheme within the target BER.
 
     The rings apply the thresholds to the exact SNR. They are not a run of the
     controller, which also has hysteresis and a delay.
     """
-    t = _theme(theme)
+    t = PALETTE
     fig = go.Figure()
     chosen = None
     limits = thresholds(target_ber)
@@ -377,7 +456,12 @@ def goodput_fig(
         chosen = np.where(curve.esn0_db >= limits[curve.scheme], rate, chosen)
         trace = _line(curve.esn0_db, rate, str(curve.scheme), _colour(curve.scheme, t))
         marker = {"size": 9, "symbol": _symbol(curve.scheme)}
-        fig.add_trace(trace.update(mode="lines+markers", marker=marker))
+        trace.update(mode="lines+markers", marker=marker, line_dash=_dash(curve.scheme))
+        fig.add_trace(trace)
+        fig.add_annotation(
+            x=curve.esn0_db[-1], y=rate[-1], text=str(curve.scheme), showarrow=False,
+            xanchor="right", yshift=17, xshift=6,
+        )  # fmt: skip
     if curves and curves[0].channel == "AWGN":
         fig.add_trace(
             go.Scatter(
@@ -392,9 +476,9 @@ def goodput_fig(
     return _style(fig, t, 420, hovermode="x unified")
 
 
-def adaptive_fig(trace: AdaptiveTrace, theme: str = "dark") -> go.Figure:
+def adaptive_fig(trace: AdaptiveTrace) -> go.Figure:
     """Plot SNR coloured by the chosen scheme, the scheme, and the BER."""
-    t, target = _theme(theme), trace.config.target_ber
+    t, target = PALETTE, trace.config.target_ber
     block = np.arange(trace.esn0_true_db.size)
     chosen = np.array([str(s) for s in trace.scheme])
     fig = make_subplots(
@@ -402,14 +486,7 @@ def adaptive_fig(trace: AdaptiveTrace, theme: str = "dark") -> go.Figure:
         subplot_titles=("Es/N0 and switching thresholds", "Chosen scheme",
                         "Bit error rate per block: dots measured, line expected"),
     )  # fmt: skip
-    for scheme in Modulation:
-        on = chosen == scheme
-        # Extend each run by one point so neighbouring segments join up.
-        drawn = on | np.append(False, on[:-1])
-        fig.add_trace(
-            _line(block, np.where(drawn, trace.esn0_true_db, np.nan), str(scheme),
-                  _colour(scheme, t), hovertemplate="%{y:.1f} dB"), 1, 1,
-        )  # fmt: skip
+    _snr_by_scheme(fig, trace, t, row=1, col=1)
     for scheme, level in thresholds(target).items():
         _reference_line(fig, t, level, f"{scheme} {level:.1f} dB", row=1, col=1)
     fig.add_trace(_line(block, chosen, "Scheme", t["axis"], 1, showlegend=False), 2, 1)
@@ -448,22 +525,59 @@ def adaptive_fig(trace: AdaptiveTrace, theme: str = "dark") -> go.Figure:
     return fig
 
 
+def history_fig(trace: AdaptiveTrace, height: int = 400) -> go.Figure:
+    """Plot the SNR of a run coloured by the scheme used, with every switch marked."""
+    t = PALETTE
+    fig = go.Figure()
+    _snr_by_scheme(fig, trace, t)
+    for scheme, level in thresholds(trace.config.target_ber).items():
+        _reference_line(fig, t, level, f"{scheme} {level:.1f} dB")
+    changed = [d.block for d in decisions(trace)]
+    fig.add_trace(
+        go.Scatter(
+            x=changed, y=trace.esn0_true_db[changed], mode="markers", name="Switch",
+            marker={"symbol": "circle-open", "size": 13, "color": t["ink"],
+                    "line": {"width": 2}},
+            text=[str(trace.scheme[n]) for n in changed],
+            hovertemplate="to %{text}<extra></extra>",
+        )
+    )  # fmt: skip
+    fig.update_xaxes(title_text="Block")
+    fig.update_yaxes(title_text="Es/N0 (dB)")
+    return _style(fig, t, height)
+
+
+def _snr_by_scheme(fig, trace, t, **where) -> None:
+    block = np.arange(trace.esn0_true_db.size)
+    chosen = np.array([str(s) for s in trace.scheme])
+    for scheme in Modulation:
+        on = chosen == scheme
+        # Extend each run by one point so neighbouring segments join up.
+        drawn = on | np.append(False, on[:-1])
+        fig.add_trace(
+            _line(block, np.where(drawn, trace.esn0_true_db, np.nan), str(scheme),
+                  _colour(scheme, t), 2.5, hovertemplate="%{y:.1f} dB")
+            .update(line_dash=_dash(scheme)), **where,
+        )  # fmt: skip
+
+
 def comparison_fig(
     names: list[str], goodput_mbps: list[float], errors: list[int], bits: list[int],
-    target_ber: float, theme: str = "dark",
+    target_ber: float
 ) -> go.Figure:  # fmt: skip
     """Compare goodput and BER of the adaptive run with fixed schemes.
 
     A run without errors is drawn as an open triangle at its 95% upper bound.
     """
-    t = _theme(theme)
+    t = PALETTE
     ber = [
         e / n if e else wilson_interval(0, n)[1]
         for e, n in zip(errors, bits, strict=True)
     ]
     labels = [f"{'' if e else '< '}{b:.1e}" for e, b in zip(errors, ber, strict=True)]
-    schemes = {str(s): _colour(s, t) for s in Modulation}
-    colours = [schemes.get(str(n), t["ink"]) for n in names]
+    # The axis names every bar, so colour only points out the adaptive system.
+    fixed = {str(s) for s in Modulation}
+    colours = [t["plain"] if str(n) in fixed else t["measured"] for n in names]
     # Just under the target line, a label above the dot would sit on the line.
     sides = [
         "bottom center" if target_ber / 5 < b <= target_ber else "top center"
@@ -486,7 +600,14 @@ def comparison_fig(
         1, 2,
     )  # fmt: skip
     _reference_line(
-        fig, t, target_ber, f"Target {target_ber:.0e}", log=True, row=1, col=2
+        fig,
+        t,
+        target_ber,
+        f"Target {target_ber:.0e}",
+        log=True,
+        side="right",
+        row=1,
+        col=2,
     )
     top = max([*ber, target_ber])
     low = min([*ber, target_ber])

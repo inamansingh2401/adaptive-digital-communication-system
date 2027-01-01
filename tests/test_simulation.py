@@ -5,6 +5,7 @@ from adcs import theory
 from adcs.config import AdaptiveConfig, LinkConfig, Modulation, Profile, StopRule
 from adcs.metrics import bit_errors, wilson_interval
 from adcs.simulation import (
+    burst_esn0_db,
     compare,
     run_adaptive,
     run_fixed,
@@ -172,3 +173,12 @@ def test_movement_within_a_block_hurts_a_single_gain_estimate():
         return summarise(run_fixed(config, "16-QAM")).ber
 
     assert ber(doppler_norm=0.2, estimator="Pilot symbols") > 5 * ber(doppler_norm=0.2)
+
+
+@pytest.mark.parametrize("channel", ["AWGN", "Rayleigh"])
+def test_burst_snr_is_the_snr_of_the_simulated_burst(channel):
+    for seed in range(5):
+        link = LinkConfig("QPSK", channel, 12, 256, seed)
+        gain = abs(simulate_waveform(link).h[0]) ** 2
+        expected = 12 + 10 * np.log10(gain)
+        assert burst_esn0_db(link) == pytest.approx(expected)

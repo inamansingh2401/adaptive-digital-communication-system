@@ -1,10 +1,28 @@
 # Adaptive Digital Communication System
 
-A digital communication simulator in Python. It sends random bits through a noisy or fading channel using BPSK, QPSK or 16-QAM, recovers them, and measures the errors. A controller picks the modulation for each block from the measured channel quality.
+**A radio link that changes its modulation to suit the channel, simulated from bits to bits.**
 
-Every number and graph comes from the simulation, and the simulated error rates are tested against exact theory.
+Random bits are modulated with BPSK, QPSK or 16-QAM, sent through noise or fading, and recovered. A controller measures the channel and picks the fastest scheme that still meets a target bit error rate. Its switching points come from exact theory, not from tuning.
 
-![Dashboard overview](docs/images/dashboard_overview.png)
+![Control Center](docs/images/dashboard_control_center.png)
+
+- **Real simulation.** Every number and graph comes from the simulator, including live mode, which simulates a new burst every 1.5 seconds.
+- **Checked against theory.** The theoretical error rate fell inside the 95% confidence interval for 91 of 93 simulated points.
+- **Measured gain.** With SNR sweeping from 8 to 24 dB, the adaptive link delivers 2.70 Mbit/s within the target. The best fixed scheme that also meets it gives 1.91.
+
+## The dashboard
+
+| Section | What it shows |
+|---|---|
+| Control Center | Modulation in use and why, SNR, BER, throughput, efficiency, the whole link, decision history |
+| Signal Lab | Bits to symbols, waveform, carrier and power spectrum |
+| Channel Analyzer | Noise, fading and the received spectrum |
+| Receiver Analysis | Matched filter, eye diagram, constellation, sent and recovered bits |
+| Performance Analytics | Simulated and theoretical error rates, and goodput, for all schemes |
+| Adaptive Intelligence | Every switching decision with its reason, and adaptive against fixed schemes |
+| Experiment Studio | Your own sweeps, kept side by side, with CSV export and the Python to repeat them |
+
+![Adaptive Intelligence](docs/images/dashboard_adaptive.png)
 
 ## Run it
 
@@ -58,7 +76,7 @@ print(summarise(run_adaptive(AdaptiveConfig(low_db=8, high_db=24))))
 
 ![BER in AWGN](docs/images/ber_awgn.png)
 
-Lines are exact formulas and dots are simulated. Across both channels and all three schemes, the theoretical value fell inside the 95% confidence interval for 91 of 93 points.
+Lines are exact formulas and dots are simulated. Open triangles had no errors and mark an upper bound. Across both channels and all three schemes, the theoretical value fell inside the 95% confidence interval for 91 of 93 points.
 
 Rayleigh fading is far harsher. At a BER of 10⁻³, BPSK needs 24.0 dB on average instead of 6.8 dB.
 

@@ -92,3 +92,33 @@ def test_comparison_chart_marks_an_error_free_run_as_a_bound():
     assert dots.y[0] == pytest.approx(3.8e-4, rel=0.02) and dots.y[1] == 5e-3
     assert list(dots.marker.symbol) == ["triangle-down-open", "circle"]
     assert dots.text[0].startswith("< ") and not dots.text[1].startswith("<")
+
+
+def test_experiment_chart_draws_zero_error_points_as_bounds():
+    figure = viz.experiment_fig({"A": CURVES, "B": CURVES[:1]})
+    curve = CURVES[0]
+    seen = curve.n_errors > 0
+    assert 0 < seen.sum() < seen.size
+    for name in ("A", "B"):
+        line = _trace(figure, f"{name}, BPSK")
+        np.testing.assert_array_equal(line.y[seen], curve.ber[seen])
+        assert np.isnan(line.y[~seen]).all()
+        bound = _trace(figure, f"{name}, BPSK, no errors")
+        np.testing.assert_array_equal(bound.y, curve.ci_high[~seen])
+    assert _trace(figure, "A, BPSK").line.dash != _trace(figure, "B, BPSK").line.dash
+
+
+def test_history_chart_marks_every_switch():
+    run = run_adaptive(AdaptiveConfig(n_blocks=100))
+    switches = _trace(viz.history_fig(run), "Switch")
+    expected = [n for n in range(1, 100) if run.scheme[n] is not run.scheme[n - 1]]
+    assert list(switches.x) == expected and len(expected) == 4
+
+
+def test_marked_link_sits_on_its_theory_curve():
+    for axis in ("Es/N0", "Eb/N0"):
+        marked = (Modulation.QPSK, 5.0, float(CURVES[1].theory_ber[1]))
+        figure = viz.ber_fig(CURVES, axis=axis, marked=marked)
+        line, ring = _trace(figure, "QPSK theory"), _trace(figure, "Your link, theory")
+        at = np.exp(np.interp(ring.x[0], line.x, np.log(line.y)))
+        assert ring.y[0] == pytest.approx(at, rel=0.02)

@@ -58,10 +58,19 @@ Modules communicate only through function arguments and return values. The signa
 | `theory.ber`, `theory.ser` | scheme, channel, SNR | exact error rate |
 | `theory.required_esn0_db` | scheme, channel, target BER | SNR threshold |
 | `adaptive.AdaptiveController` | SNR estimate, measured errors | next scheme |
+| `adaptive.decisions` | finished run | every switch and the level that caused it |
 | `simulation` | settings object | result object |
 | `visualization` | result object | Plotly figure |
 
 `config.py` holds the settings and `results.py` the results. Both are frozen dataclasses, so they cannot change during a run and can be used as cache keys.
+
+## Dashboard
+
+`app/main.py` draws the navigation and the sidebar, then calls the `render` function of one module in `app/sections/`. `status.py` and `signal_chain.py` draw the Adaptive Modulation and Transmission Pipeline cards of the Control Center. The look is set in `.streamlit/config.toml` and in the style block of `runner.py`.
+
+- **Auto** in the sidebar applies the controller's switching rule to the SNR of the current burst. It does not use BER feedback, which only the full runs in Adaptive Intelligence have.
+- **Live mode** simulates burst n with the sidebar's seed plus n, so any live burst can be repeated.
+- Controls that a section does not use are switched off there.
 
 ## Conventions
 
