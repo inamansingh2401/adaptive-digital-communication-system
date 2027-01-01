@@ -37,12 +37,14 @@ pip install -r requirements.txt
 streamlit run app/main.py
 ```
 
+`requirements.txt` holds the exact versions that the tests run with.
+
 To put it online with [Streamlit Community Cloud](https://share.streamlit.io), choose this repository, the `main` branch and `app/main.py` as the main file. It needs no secrets or other settings.
 
 To run the tests:
 
 ```bash
-pip install -e ".[app,dev]"
+pip install -r requirements.txt -e ".[app,dev]"
 pytest
 ```
 
@@ -140,4 +142,7 @@ The 1 dB gap is hysteresis. It prevents rapid switching when the SNR hovers near
 - [Architecture](docs/architecture.md): modules, data flow and how they communicate
 - [Mathematics](docs/mathematics.md): every equation used, with derivations
 - [Project report](docs/report.md)
-- [Interview questions](docs/interview_questions.md): questions and answers based on this code
+
+## License
+
+[MIT](LICENSE). The Archivo font in `app/static` keeps its own licence, the [SIL Open Font License](app/static/archivo-LICENSE.txt).
