@@ -136,6 +136,14 @@ h1 { letter-spacing: -0.02em; }
 @container (max-width: 30rem) {
   .st-key-kpis [data-testid="stHorizontalBlock"] { grid-template-columns: 1fr; }
 }
+/* Two panels side by side, or one above the other where they would be cramped. */
+[class*="st-key-pair-"] > * > [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+[class*="st-key-pair-"] > * > * > [data-testid="stColumn"] {
+  min-width: min(100%, 21rem);
+}
+.st-key-pair-middle > * > * > [data-testid="stColumn"]:first-child {
+  min-width: min(100%, 36rem);
+}
 [class*="st-key-kpi-"] [data-testid="stMetric"] {
   position: relative; overflow: hidden; padding: 1.1rem 0.5rem 1rem 5.2rem;
 }
@@ -161,7 +169,7 @@ h1 { letter-spacing: -0.02em; }
 
 [class*="st-key-card-"] { padding: 0 1.1rem 1rem; overflow: hidden; gap: 0.6rem; }
 [class*="st-key-head-"] {
-  margin: 0 -1.1rem; padding: 0.55rem 1.1rem; min-height: 3.6rem; flex-wrap: nowrap;
+  margin: 0 -1.1rem; padding: 0.55rem 1.1rem; min-height: 3.6rem; flex-wrap: wrap;
   width: calc(100% + 2.2rem); max-width: none;
   background:
     linear-gradient(125deg, transparent calc(100% - 8rem),
@@ -169,6 +177,8 @@ h1 { letter-spacing: -0.02em; }
     linear-gradient(#fbf8fe, #f0e8fa);
   border-bottom: 1px solid var(--line);
 }
+/* A control that does not fit beside the title goes below it. */
+[class*="st-key-head-"] > :first-child { flex: 1 0 max-content; width: auto; }
 .card-title {
   display: flex; align-items: center; gap: 0.8rem; color: var(--ink);
   font-size: 1.15rem; font-weight: 600; white-space: nowrap;
