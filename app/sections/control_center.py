@@ -75,7 +75,7 @@ def _burst(link, live):
     record["errors"] += wrong_bits
     record["bits"] += n_bits
 
-    cols = st.columns(4)
+    cols = st.container(key="kpis").columns(4)
     kpi(
         cols[0], "modulation", "Modulation", str(link.scheme),
         "chosen by Auto" if automatic() else "set by you",

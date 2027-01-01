@@ -2,6 +2,8 @@
 
 **A radio link that changes its modulation to suit the channel, simulated from bits to bits.**
 
+**[Open the live dashboard](https://adaptivedigitalcommunicationsystem.streamlit.app)**. It runs in the browser, with nothing to install. If it is asleep, press the button on the page and it starts again.
+
 Random bits are modulated with BPSK, QPSK or 16-QAM, sent through noise or fading, and recovered. A controller measures the channel and picks the fastest scheme that still meets a target bit error rate. Its switching points come from exact theory, not from tuning.
 
 ![Control Center](docs/images/dashboard_control_center.png)
