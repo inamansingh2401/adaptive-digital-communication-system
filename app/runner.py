@@ -61,6 +61,10 @@ _CSS = """
     linear-gradient(120deg, #fff 45%, var(--tint));
 }
 [data-testid="stHeader"] { background: none; }
+/* Streamlit Community Cloud adds "Fork" and a GitHub icon for visitors. Hide both.
+   Only the owner has an edit button, and keeps the rest of the toolbar. */
+[data-testid="stToolbarActionButton"]:has([aria-label="source"]),
+[data-testid="stToolbarActions"]:not(:has([aria-label="edit"])) { display: none; }
 [data-testid="stMainBlockContainer"] {
   padding: 2.4rem clamp(1rem, 3vw, 3rem) 3rem; max-width: 104rem;
 }
