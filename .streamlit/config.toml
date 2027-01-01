@@ -1,11 +1,11 @@
 [theme]
 base = "dark"
-primaryColor = "#22d3ee"
-backgroundColor = "#0e1319"
-secondaryBackgroundColor = "#19222c"
-textColor = "#e8eef4"
-borderColor = "#2a3745"
-linkColor = "#22d3ee"
+primaryColor = "#D0A52C"
+backgroundColor = "#171717"
+secondaryBackgroundColor = "#242322"
+textColor = "#F0EEE7"
+borderColor = "#353432"
+linkColor = "#D0A52C"
 font = "Archivo, sans-serif"
 headingFont = "Archivo, sans-serif"
 headingFontWeights = [650, 600, 600, 600, 600, 600]
@@ -14,13 +14,29 @@ metricValueFontSize = "1.9rem"
 metricValueFontWeight = 600
 baseRadius = "0.3rem"
 showWidgetBorder = true
-# Info boxes and warnings share the secondary blue, so they do not look like data.
-blueColor = "#7fa8d9"
-blueBackgroundColor = "#172535"
-blueTextColor = "#e8eef4"
-yellowColor = "#7fa8d9"
-yellowBackgroundColor = "#172535"
-yellowTextColor = "#e8eef4"
+# Only tints of black, gold and white, for messages and icons too.
+blueColor = "#aba9a3"
+blueBackgroundColor = "#242322"
+blueTextColor = "#F0EEE7"
+yellowColor = "#D0A52C"
+yellowBackgroundColor = "#242322"
+yellowTextColor = "#F0EEE7"
+redColor = "#D0A52C"
+redBackgroundColor = "#242322"
+redTextColor = "#F0EEE7"
+orangeColor = "#D0A52C"
+orangeBackgroundColor = "#242322"
+orangeTextColor = "#F0EEE7"
+greenColor = "#F0EEE7"
+greenBackgroundColor = "#242322"
+greenTextColor = "#F0EEE7"
+violetColor = "#aba9a3"
+violetBackgroundColor = "#242322"
+violetTextColor = "#F0EEE7"
+grayColor = "#aba9a3"
+grayBackgroundColor = "#242322"
+grayTextColor = "#F0EEE7"
+dataframeHeaderBackgroundColor = "#171717"
 
 # Served by the app itself, so the look does not depend on another website.
 [[theme.fontFaces]]
@@ -30,8 +46,8 @@ weight = "100 900"
 style = "normal"
 
 [theme.sidebar]
-backgroundColor = "#0a0e13"
-secondaryBackgroundColor = "#151d26"
+backgroundColor = "#171717"
+secondaryBackgroundColor = "#242322"
 
 [server]
 enableStaticServing = true

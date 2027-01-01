@@ -4,10 +4,8 @@ from __future__ import annotations
 
 from adcs.adaptive import thresholds
 from adcs.config import Modulation
-from adcs.visualization import THEMES
 
 LOW, HIGH = -5.0, 35.0
-COLOURS = dict(zip(Modulation, THEMES["dark"]["series"], strict=True))
 
 
 def _at(db: float) -> float:
@@ -25,10 +23,9 @@ def status_html(
     zones = []
     for name, left, right in zip(names, edges, edges[1:], strict=False):
         used = name == scheme
-        colour = COLOURS.get(name, THEMES["dark"]["axis"])
         zones.append(
             f"<div class='zone{' on' * used}' style='left:{_at(left):.2f}%;"
-            f"width:{_at(right) - _at(left):.2f}%;--c:{colour}'>"
+            f"width:{_at(right) - _at(left):.2f}%'>"
             f"<b>{name}</b></div>"
         )
     ticks = [f"<i style='left:{_at(db):.2f}%'>{db:.1f}</i>" for db in limits.values()]
@@ -38,7 +35,7 @@ def status_html(
         if s != "BPSK"
     ]
     return (
-        f"<div class='status' style='--now:{COLOURS[scheme]}'>"
+        "<div class='status'>"
         f"<div class='now'><span>{source}</span><strong>{scheme}</strong>"
         f"<p>{reason}</p></div>"
         f"<div class='scale'><div class='bar'>{''.join(zones)}{''.join(ups)}"

@@ -70,7 +70,7 @@ def _image(body: str) -> str:
 
 
 def _bits(bits, sent, link) -> str:
-    """Draw bit groups in two columns, wrong bits in red and underlined."""
+    """Draw bit groups in two columns, wrong bits in gold and underlined."""
     k = link.scheme.bits_per_symbol
     out = []
     for n in range(SHOWN):
