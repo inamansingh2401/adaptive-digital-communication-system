@@ -1,0 +1,31 @@
+[theme]
+base = "dark"
+primaryColor = "#f6b73c"
+backgroundColor = "#2b2b2e"
+secondaryBackgroundColor = "#3a3a3e"
+textColor = "#f5f4f2"
+borderColor = "#4d4d52"
+linkColor = "#f6b73c"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+headingFontSizes = ["2.6rem", "1.5rem", "1.3rem", "1.1rem", "1rem", "1rem"]
+metricValueFontSize = "1.75rem"
+metricValueFontWeight = 600
+baseRadius = "0.6rem"
+showWidgetBorder = true
+# Info boxes are blue and warnings yellow by default.
+blueColor = "#f6b73c"
+blueBackgroundColor = "#413b30"
+blueTextColor = "#f5f4f2"
+yellowColor = "#f6b73c"
+yellowBackgroundColor = "#413b30"
+yellowTextColor = "#f5f4f2"
+
+[theme.sidebar]
+backgroundColor = "#232326"
+secondaryBackgroundColor = "#333337"
+
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false

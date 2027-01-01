@@ -1,0 +1,8 @@
+# What the dashboard needs. app/main.py finds the adcs package in src/ itself, so
+# this also works on hosts that only install this file. Keep in step with
+# pyproject.toml (tests/test_deploy.py checks it).
+numpy>=1.26
+scipy>=1.11
+plotly>=5.20
+streamlit>=1.56
+pandas>=2.1
