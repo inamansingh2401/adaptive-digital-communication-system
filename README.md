@@ -142,7 +142,6 @@ The 1 dB gap is hysteresis. It prevents rapid switching when the SNR hovers near
 - [Architecture](docs/architecture.md): modules, data flow and how they communicate
 - [Mathematics](docs/mathematics.md): every equation used, with derivations
 - [Project report](docs/report.md)
-- [Interview questions](docs/interview_questions.md): questions and answers based on this code
 
 ## License
 
